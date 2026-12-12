@@ -44,7 +44,8 @@ import { buildLandmarks, buildPier } from './landmarks';
 import { createCampfireRest } from './campfire-rest';
 import { createBuildAim } from './build-aim';
 import { BUILD_ITEMS, createBuildMode, type BuildItem } from './build-mode';
-import { pick } from './lang';
+import { lang, pick } from './lang';
+import { localize } from '../../i18n';
 import { createLookout } from './lookout';
 import { createLookoutCamera } from './lookout-camera';
 import { planIsland } from './layout';
@@ -68,15 +69,14 @@ import { createTalk } from './talk';
 import { ISLET, PIER_DIR, deckAt, terrainAt, terrainMesh } from './terrain';
 import { createTheme, isNight } from './theme';
 import { createWater } from './water';
-import { islandQuality } from './quality';
-import { to as inSite } from '../base';
+import { worldQuality } from './quality';
+import { withOptions } from '../travel';
 
 export async function startIsland() {
 	const canvas = document.querySelector<HTMLCanvasElement>('[data-stage]');
-	if (!canvas) return;
+	if (!canvas) throw new Error('Missing scene canvas');
 	const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel);
 	const ui = {
-		loading: $('[data-loading]'),
 		atlas: $('[data-atlas]'),
 		atlasClose: $<HTMLButtonElement>('[data-atlas-close]'),
 		bag: $('[data-bag]'),
@@ -93,23 +93,16 @@ export async function startIsland() {
 	// shaders are TSL (sky.ts, water.ts, skyisle.ts, monochrome/rift.ts). The frame is Nixkit's
 	// engine's (nixkit/engine.ts): each part of the island below is a system in it.
 	const params = new URLSearchParams(location.search);
-	const quality = islandQuality(
-		matchMedia('(pointer: coarse)').matches,
-		matchMedia('(max-width: 900px), (max-height: 550px)').matches,
-		params.get('quality'),
-	);
+	const quality = worldQuality();
 	const engine = createEngine({
 		canvas,
 		maxPixelRatio: quality.maxPixelRatio,
-		renderer: (c) => new WebGPURenderer({ canvas: c, antialias: quality.antialias, forceWebGL: params.has('webgl') }),
+		renderer: (c) => new WebGPURenderer({ canvas: c, antialias: quality.antialias, forceWebGL: quality.forceWebGL }),
 		// The near plane sits a little way out: the camera never comes closer than that, and it buys the
 		// depth buffer enough precision that the gently shelving beaches don't flicker against the sea.
 		camera: { fov: 45, near: 0.5, far: 2000 },
-		onFail: () => {
-			if (ui.loading) ui.loading.textContent = 'The island needs WebGPU or WebGL 2, which this browser has turned off.';
-		},
 	});
-	if (!engine) return;
+	if (!engine || !(await engine.drawing)) return false;
 	const { renderer, scene, camera } = engine;
 	const motion = matchMedia('(prefers-reduced-motion: reduce)');
 	const lookoutCamera = createLookoutCamera(camera, { reduced: () => motion.matches });
@@ -191,9 +184,6 @@ export async function startIsland() {
 			// Remade at the forge, the glider flies faster and sinks slower; the prism glider most of all.
 			glider: () => (forge.has('prism') ? { speed: 12, sink: 1.1 } : forge.has('glider') ? { speed: 10.5, sink: 1.4 } : { speed: 8.5, sink: 2.3 }),
 		},
-		onModelFail: () => {
-			if (ui.loading) ui.loading.textContent = "Nixchan couldn't make it to the island just now. Try reloading?";
-		},
 	});
 	const { player, controls, orbit, keys } = nix;
 	const { figure, pos } = player;
@@ -203,17 +193,10 @@ export async function startIsland() {
 		solidFloor: (x, z) => Math.max(terrainAt(x, z), deckAt(x, z)),
 	});
 	let ready = false;
-	nix.loaded.then(
-		() => {
-			ready = true;
-			ui.loading?.setAttribute('hidden', '');
-		},
-		() => {},
-	);
 
 	// What keys do, in layers (nixkit/controls.ts): whatever has her attention gets them first.
 	// Knocking on the screen, nothing else does anything.
-	keys.intercept((key, e) => {
+	keys.intercept((_key, e) => {
 		if (!wall.breaking) return false;
 		e.preventDefault();
 		return true;
@@ -628,7 +611,8 @@ export async function startIsland() {
 		night: isNight,
 		canAct: () => ready && player.grounded && !fishing.active && !menu.isOpen && !talk.talking,
 		toast: (text) => fishing.toast(text),
-		arrive: () => explore.announce('Under the Rock', owl?.met ? null : 'Somebody lives here'),
+		arrive: () => explore.announce(pick({ en: 'Under the Rock', ko: '바위 아래' }),
+			owl?.met ? null : pick({ en: 'Somebody lives here', ko: '누군가 살고 있어요' })),
 		learned: () => {
 			showDash();
 			fishing.toast(touch ? 'Nixchan can dash! Tap » to dart ahead.' : 'Nixchan can dash! Press Q to dart ahead.');
@@ -643,7 +627,7 @@ export async function startIsland() {
 		renderer,
 		scene,
 		camera,
-		to: inSite('/experimental/?from=island'),
+		to: withOptions(localize('/', lang) + '?from=island'),
 		say: (text) => talk.bubble(text, overHer.set(pos.x, pos.y + 2.3, pos.z), 3),
 		knock: () => (controls.state.waveQueued = true),
 	});
@@ -784,15 +768,24 @@ export async function startIsland() {
 		},
 	});
 
+	const welcome = () => {
+		if (fromRift) return pick({ en: 'Back where there’s colour', ko: '다시 색이 있는 곳으로' });
+		if (!menu.firstVisit) return pick({ en: 'Go wherever you like', ko: '마음 가는 대로 둘러보세요' });
+		return matchMedia('(pointer: coarse)').matches
+			? pick({ en: 'Walk on the left · Look on the right · ? for help', ko: '왼손으로 이동 · 오른손으로 시점 조절 · ? 도움말' })
+			: pick({ en: 'WASD to walk · Drag to look · H for help', ko: 'WASD 이동 · 드래그로 시점 조절 · H 도움말' });
+	};
 	let greeted = false;
 	engine.add({
 		order: ORDER.game,
 		update(dt, time) {
 			if (!greeted) {
 				greeted = true;
-				explore.announce("Nixchan's Island", fromRift ? 'Back where there\u2019s colour' : 'Go wherever you like');
-				if (broughtHome) fishing.toast(`${broughtHome} ashen ore, carried home from the grey place.`);
-				if (menu.firstVisit) menu.open('help');
+				explore.announce(pick({ en: 'Nixchan’s Island', ko: '닉스쨩의 섬' }), welcome(), menu.firstVisit ? 7500 : undefined);
+				if (broughtHome) fishing.toast(pick({
+					en: `${broughtHome} ashen ore, carried home from the grey place.`,
+					ko: `잿빛 세계에서 잿빛 광석 ${broughtHome}개를 가져왔어요.`,
+				}));
 			}
 			fishing.update(dt, time);
 			farm.update(dt);
@@ -841,5 +834,8 @@ export async function startIsland() {
 		},
 	});
 
+	await nix.loaded;
+	ready = true;
 	await engine.start();
+	return true;
 }

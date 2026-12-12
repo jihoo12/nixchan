@@ -24,10 +24,10 @@ export const SAVE_KEYS = {
 	power: 'island-power',
 	// Hollis, the owl under Cloudrest: '' (not found yet), 'met', or 'taught' (Nixchan can dash).
 	owl: 'island-owl',
-	// Hollis's feather, picked up at the sky gate on /experimental ('1').
+	// Hollis's feather, picked up at the studio’s sky gate ('1').
 	feather: 'island-feather',
 	// Parmen, the tortoise on the islet: '' (not met), 'met', or 'through' (she's knocked her way out
-	// through the screen, back to /experimental).
+	// through the screen, back to the 3D studio).
 	tortoise: 'island-tortoise',
 	// What Nixchan's wearing (experimental/outfit.ts), changed at the wardrobe in her house and worn
 	// everywhere her figure shows up: { hoodie, hat, hatColour }.

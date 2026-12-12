@@ -22,7 +22,9 @@ import { clamp, damp, noise } from '../nixkit/util';
 import { loadBlocks, type CellModel, type Solid, type Spot } from './blocks';
 import { greyCollide, greyMoves } from './moves';
 import { CELL, DIRS, HALF, REGION_NAMES, SHARDS, START, cellById, place, turn, type Cell, type Placed, type ShardId, type Side } from './world';
+import { withOptions } from '../travel';
 import { to as inSite } from '../base';
+import { worldQuality } from '../island/quality';
 
 /** Where she comes out of the rift, in the Threshold's first cell. */
 const SPAWN = { x: 0, z: 1.6 };
@@ -54,10 +56,9 @@ interface NearSpot extends Spot {
 
 export async function startMonochrome() {
 	const canvas = document.querySelector<HTMLCanvasElement>('[data-stage]');
-	if (!canvas) return;
+	if (!canvas) throw new Error('Missing scene canvas');
 	const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel);
 	const ui = {
-		loading: $('[data-loading]'),
 		stick: $('[data-stick]'),
 		knob: $('[data-knob]'),
 		jump: $<HTMLButtonElement>('[data-jump]'),
@@ -76,12 +77,14 @@ export async function startMonochrome() {
 
 	// Drawn with three's WebGPURenderer, as the rest of Nixchan's world is (WebGL 2 without WebGPU, or
 	// with ?webgl), in Nixkit's engine: each thing below that happens every frame is a system in it.
+	const quality = worldQuality();
 	const engine = createEngine({
 		canvas,
-		renderer: (c) => new WebGPURenderer({ canvas: c, antialias: true, forceWebGL: new URLSearchParams(location.search).has('webgl') }),
+		maxPixelRatio: quality.maxPixelRatio,
+		renderer: (c) => new WebGPURenderer({ canvas: c, antialias: quality.antialias, forceWebGL: quality.forceWebGL }),
 		camera: { fov: 50, near: 0.1, far: 400 },
 	});
-	if (!engine) return;
+	if (!engine || !(await engine.drawing)) return false;
 	const { scene, camera } = engine;
 	const toon = makeToon();
 	const isNight = () => document.documentElement.dataset.time === 'night';
@@ -174,17 +177,7 @@ export async function startMonochrome() {
 	});
 	const { player, controls, orbit, keys } = nix;
 	const { figure, pos } = player;
-	let ready = false;
-
-	let blocks: Awaited<ReturnType<typeof loadBlocks>>;
-	try {
-		[blocks] = await Promise.all([loadBlocks(canvas.dataset.blocks ?? '', toon), nix.loaded]);
-	} catch {
-		if (ui.loading) ui.loading.textContent = "The rift won't open just now. Try reloading?";
-		return;
-	}
-	ready = true;
-	ui.loading?.setAttribute('hidden', '');
+	const [blocks] = await Promise.all([loadBlocks(canvas.dataset.blocks ?? '', toon), nix.loaded]);
 
 	// ---------- the cells, laid out round her ----------
 
@@ -380,7 +373,7 @@ export async function startMonochrome() {
 
 	/** She casts a snowflake onto the floor where she stands. */
 	function dropMark() {
-		if (!ready || !player.grounded || casting > 0 || helpOpen || leaving) return;
+		if (!player.grounded || casting > 0 || helpOpen || leaving) return;
 		// Where she is in her own cell's frame: her cell is laid out at the middle, turned rootRot.
 		const [x, z] = turn(pos.x, pos.z, -rootRot);
 		const mark = { cell: root.id, x: clamp(x, -HALF, HALF), z: clamp(z, -HALF, HALF), a: Math.random() * Math.PI * 2 };
@@ -531,7 +524,7 @@ export async function startMonochrome() {
 		if (leaving) return;
 		leaving = true;
 		ui.fade?.classList.add('show');
-		setTimeout(() => location.assign(HOME), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700);
+		setTimeout(() => location.assign(withOptions(HOME)), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700);
 	};
 	interactions.add(() => {
 		if (!player.grounded || casting > 0) return null;
@@ -796,4 +789,5 @@ export async function startMonochrome() {
 	});
 
 	await engine.start();
+	return true;
 }

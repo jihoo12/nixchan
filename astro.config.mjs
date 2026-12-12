@@ -7,8 +7,8 @@ export default defineConfig({
 	site: 'https://jihoo12.github.io',
 	base: '/nixchan',
 	integrations: [sitemap({
-		// The root and old game bookmarks lead to the island; don't advertise their stubs.
-		filter: (page) => /^\/nixchan\/(?:island|about|ko\/about)\/$/.test(new URL(page).pathname),
+		// Jihoo's 3D path (in both languages) and the Island. Rooms and old bookmarks stay off the map.
+		filter: (page) => /^\/nixchan\/(?:ko\/|island\/)?$/.test(new URL(page).pathname),
 	})],
 	vite: {
 		// Bundle three up front in development. Found one page at a time instead, Vite re-bundles it

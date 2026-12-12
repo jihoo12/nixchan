@@ -86,6 +86,15 @@ export type KeyRouter = ReturnType<typeof createKeyRouter>;
 
 const MOVE_KEYS = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'];
 
+/** Korean input methods can report ㅈ or Process for W. Keep Latin layout choices intact. */
+export function controlKey(e: KeyboardEvent): string {
+	const key = e.key.toLowerCase();
+	if (/^Key[A-Z]$/.test(e.code) && (key === 'process' || key === 'unidentified' || /\p{Script=Hangul}/u.test(key))) {
+		return e.code.slice(3).toLowerCase();
+	}
+	return key;
+}
+
 export function createControls(
 	canvas: HTMLCanvasElement,
 	ui: { stick: HTMLElement | null; knob: HTMLElement | null; jump: HTMLButtonElement | null; dash?: HTMLButtonElement | null },
@@ -100,7 +109,7 @@ export function createControls(
 		if (e.ctrlKey || e.metaKey || e.altKey) return;
 		const target = e.target instanceof Element ? e.target : null;
 		if (target?.closest('input, textarea, select, [contenteditable]')) return;
-		const key = e.key.toLowerCase();
+		const key = controlKey(e);
 		if (route.intercept(key, e)) return;
 		if (MOVE_KEYS.includes(key)) {
 			keys.add(key);
@@ -114,7 +123,7 @@ export function createControls(
 		}
 	});
 	addEventListener('keyup', (e) => {
-		const key = e.key.toLowerCase();
+		const key = controlKey(e);
 		keys.delete(key);
 		route.release(key);
 	});

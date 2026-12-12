@@ -33,3 +33,5 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Check the published routes and old bookmarks
+        run: node --test tools/test-island-site.mjs

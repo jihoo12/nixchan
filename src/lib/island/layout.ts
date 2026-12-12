@@ -2,11 +2,12 @@
 // standing stones, a flag on the summit, an islet out at sea, her garden, the sky island…). Some sit at fixed spots
 // round the coast; the rest are picked, the same every visit, from ground that suits them.
 import * as THREE from 'three';
+import { lang } from './lang';
+import { place } from './places';
 import { groundAt } from './features';
 import { CROWN, MAIN, TEMPLE, WINDSPOUT } from './skyisle';
 import { COAST, H, HALF, ISLET, N, PIER, PIER_ANGLE, PIER_DIR, STEP, islandHeight, mainHeight, naturalSlopeUp, naturalTerrainAt } from './terrain';
 import { GARDEN_SITE, VILLAGE_SITE } from './settlements';
-import { pick } from './lang';
 import { TAU, rng } from '../nixkit/util';
 
 export interface Place {
@@ -64,14 +65,14 @@ export function planIsland() {
 		return fallback;
 	};
 
-	places.push({ id: 'pier', name: 'The Old Pier', x: PIER_DIR.x * (PIER.to - 2), z: PIER_DIR.z * (PIER.to - 2), r: 5, clear: 0 });
+	places.push({ ...place('pier', lang), x: PIER_DIR.x * (PIER.to - 2), z: PIER_DIR.z * (PIER.to - 2), r: 5, clear: 0 });
 	const SUMMIT = (() => {
 		let top = { x: 0, z: 0, h: -Infinity };
 		for (let j = 0; j <= N; j++)
 			for (let i = 0; i <= N; i++) if (H(i, j) > top.h) top = { x: -HALF + i * STEP, z: -HALF + j * STEP, h: H(i, j) };
 		return top;
 	})();
-	places.push({ id: 'summit', name: 'Snowcap Summit', x: SUMMIT.x, z: SUMMIT.z, r: 9, clear: 3 });
+	places.push({ ...place('summit', lang), x: SUMMIT.x, z: SUMMIT.z, r: 9, clear: 3 });
 	// The lighthouse stands on the last high ground before the sea, round the coast from the pier.
 	const LIGHT = (() => {
 		const a = PIER_ANGLE - 1.75;
@@ -80,19 +81,19 @@ export function planIsland() {
 		for (let r = 30; r < 150; r += 0.5) if (mainHeight(dir.x * r, dir.z * r) > 2.2) edge = r;
 		return { x: dir.x * (edge - 2), z: dir.z * (edge - 2) };
 	})();
-	places.push({ id: 'lighthouse', name: 'Lighthouse Point', ...LIGHT, r: 9, clear: 4.5 });
+	places.push({ ...place('lighthouse', lang), ...LIGHT, r: 9, clear: 4.5 });
 	const CAMP = findSpot(
 		(x, z, g) => g > 2.4 && g < 6.5 && naturalSlopeUp(x, z) > 0.95 && flatAround(x, z, 4, 0.8) && farFromStart(x, z, 22) && farFromPlaces(x, z, 24),
 		{ x: -45, z: 38 },
 	);
-	places.push({ id: 'camp', name: 'Campfire Clearing', ...CAMP, r: 7, clear: 5.5 });
+	places.push({ ...place('camp', lang), ...CAMP, r: 7, clear: 5.5 });
 	const STONES = findSpot(
 		(x, z, g) => g > 4 && g < 12 && naturalSlopeUp(x, z) > 0.9 && flatAround(x, z, 5.2, 1.4) && farFromStart(x, z, 22) && farFromPlaces(x, z, 22),
 		{ x: 15, z: -52 },
 	);
-	places.push({ id: 'stones', name: 'The Standing Stones', ...STONES, r: 8, clear: 7 });
-	places.push({ id: 'islet', name: 'Lonely Islet', x: ISLET.x, z: ISLET.z, r: ISLET.r * 0.75, clear: 0 });
-	places.push({ id: 'buoy', name: 'The Far Buoy', x: BUOY.x, z: BUOY.z, r: 5, clear: 0 });
+	places.push({ ...place('stones', lang), ...STONES, r: 8, clear: 7 });
+	places.push({ ...place('islet', lang), x: ISLET.x, z: ISLET.z, r: ISLET.r * 0.75, clear: 0 });
+	places.push({ ...place('buoy', lang), x: BUOY.x, z: BUOY.z, r: 5, clear: 0 });
 	// Reproduce the original garden exclusion for the independent scenery RNG. New lawns
 	// and paths cull the affected props afterwards rather than reseeding the entire island.
 	const formerGarden = findSpot(
@@ -103,14 +104,14 @@ export function planIsland() {
 		{ x: START.x * 0.7, z: START.z * 0.7 },
 	);
 	const sceneryBaseline = [...places, { ...formerGarden, clear: 8.5 }];
-	places.push({ id: 'garden', name: "Nixchan's Garden", x: GARDEN_SITE.x, z: GARDEN_SITE.z, r: 7, clear: 6 });
-	places.push({ id: 'village', name: pick({ en: 'Market Village', ko: '장터 마을' }), x: VILLAGE_SITE.x, z: VILLAGE_SITE.z, r: 8, clear: 0 });
+	places.push({ ...place('garden', lang), x: GARDEN_SITE.x, z: GARDEN_SITE.z, r: 7, clear: 6 });
+	places.push({ ...place('village', lang), x: VILLAGE_SITE.x, z: VILLAGE_SITE.z, r: 8, clear: 0 });
 	// The trees and rocks were laid out before there was a sky island, and keep to the places above
 	// so that none of them moves. The Windspout stands where none of them is in its way.
-	places.push({ id: 'windspout', name: 'The Windspout', x: WINDSPOUT.x, z: WINDSPOUT.z, r: WINDSPOUT.r, clear: 0 });
-	places.push({ id: 'sky', name: 'Cloudrest', x: MAIN.x, z: MAIN.z, r: MAIN.r * 0.75, clear: 0, above: MAIN.y - 3 });
-	places.push({ id: 'temple', name: 'Temple of the Winds', x: TEMPLE.x, z: TEMPLE.z, r: 8, clear: 0, above: MAIN.y - 3 });
-	places.push({ id: 'spire', name: 'The Sky Spire', x: CROWN.x, z: CROWN.z, r: CROWN.r * 0.8, clear: 0, above: CROWN.y - 3 });
+	places.push({ ...place('windspout', lang), x: WINDSPOUT.x, z: WINDSPOUT.z, r: WINDSPOUT.r, clear: 0 });
+	places.push({ ...place('sky', lang), x: MAIN.x, z: MAIN.z, r: MAIN.r * 0.75, clear: 0, above: MAIN.y - 3 });
+	places.push({ ...place('temple', lang), x: TEMPLE.x, z: TEMPLE.z, r: 8, clear: 0, above: MAIN.y - 3 });
+	places.push({ ...place('spire', lang), x: CROWN.x, z: CROWN.z, r: CROWN.r * 0.8, clear: 0, above: CROWN.y - 3 });
 
 	return {
 		START,

@@ -1,8 +1,8 @@
 // Parmen, an old tortoise in spectacles who sits on the Lonely Islet and asks Nixchan whether she's
 // really here. Talk with him long enough and she works out that someone on the other side of the
 // screen has had their hand on the keys all along; he tells her a wall is only what we agree not to
-// walk through, and she turns round and knocks on the glass (fourthwall.ts), back out to the 3D home
-// on /experimental. It's the island's only door out, so after the first time he'll let her straight
+// walk through, and she turns round and knocks on the glass (fourthwall.ts), back out to the 3D studio.
+// After the first time he’ll let her straight
 // through. The model and his clips (Idle, Talk, Nod) are made in Blender (tools/island-tortoise).
 import * as THREE from 'three';
 import { nodeLook } from '../nixkit/figure-nodes';

@@ -1,42 +1,25 @@
-@import url('https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Nunito:wght@400;500;600;700;800;900&family=Noto+Sans+KR:wght@400;500;700;800&display=swap');
-
-/* The site is a wall: everything either stands on a plank or hangs from a string.
-   Palette from Nixchan: navy hoodie, snowflake blue, lavender hair, yellow sparkles. */
+/* Shared by the 3D studio, the Island and its rooms. */
 :root {
 	--bg: #cdd3fb;
-	--bg-tint: #bfc6f6;
 	--surface: #fdfcff;
 	--ink: #1c1a3e;
 	--muted: #47456f;
 	--faint: #625f8c;
-	--line: rgba(28, 26, 62, .14);
-	--navy: #27244f;
 	--accent: #4448c9;
 	--accent-soft: #e2e3fc;
 	--sky: #5f86e8;
 	--star: #f2c14e;
-	--glow: #b9b5ff;
-
 	--letter: #27244f;
 	--letter-side: #5a5fd8;
 	--plank: #27244f;
 	--edge: #a7afe9;
-	--string: rgba(28, 26, 62, .55);
 	--shadow: rgba(39, 36, 79, .26);
 	--btn-bg: #27244f;
 	--btn-ink: #ffffff;
 	--btn-edge: #0f0e2c;
 	--floor: #27244f;
-	--prose: #2f2d55;
-	--code-bg: #27244f;
-	--code-ink: #ecebff;
-
 	--display: 'Bagel Fat One', 'Noto Sans KR', sans-serif;
 	--sans: 'Nunito', 'Noto Sans KR', sans-serif;
-
-	--nix-w: clamp(118px, 13vw, 160px);
-	/* Headroom she needs above whatever she sits on. */
-	--nix-above: calc(var(--nix-w) * 1.272 + 14px);
 
 	font-family: var(--sans);
 	color: var(--ink);
@@ -45,48 +28,29 @@
 }
 :root[data-time='night'] {
 	--bg: #181737;
-	--bg-tint: #211f48;
 	--surface: #2c2a5c;
 	--ink: #f0efff;
 	--muted: #bcbae0;
 	--faint: #9896c4;
-	--line: rgba(255, 255, 255, .16);
-	--navy: #dcdaff;
 	--accent: #aeb1ff;
 	--accent-soft: #3a3873;
 	--sky: #8fb0f7;
-	--glow: #3a3873;
-
 	--letter: #dcdaff;
 	--letter-side: #5a5fd8;
 	--plank: #5a58a3;
 	--edge: #14132e;
-	--string: rgba(240, 239, 255, .5);
 	--shadow: rgba(4, 3, 20, .55);
 	--btn-bg: #f2c14e;
 	--btn-ink: #1c1a3e;
 	--btn-edge: #a67f22;
 	--floor: #100f28;
-	--prose: #dfddf7;
-	--code-bg: #14132e;
+
 	color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
 html { transition: background-color .5s; }
 body { margin: 0; min-width: 320px; line-height: 1.6; }
 
-/* The wall itself: lit from above by day, a sky of stars by night. Both stay put while the page scrolls. */
-body::before, body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; transition: opacity .5s; }
-body::before { background: radial-gradient(120% 75% at 50% -12%, rgba(255, 255, 255, .55), transparent 70%); }
-body::after { opacity: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='790' height='790'%3E%3Cg fill='white'%3E%3Ccircle cx='469' cy='579' r='1.4' opacity='0.90'/%3E%3Ccircle cx='526' cy='607' r='0.9' opacity='0.50'/%3E%3Ccircle cx='530' cy='493' r='0.9' opacity='0.35'/%3E%3Ccircle cx='463' cy='316' r='0.9' opacity='0.35'/%3E%3Ccircle cx='557' cy='716' r='0.7' opacity='0.90'/%3E%3Ccircle cx='469' cy='675' r='0.9' opacity='0.35'/%3E%3Ccircle cx='547' cy='70' r='0.7' opacity='0.35'/%3E%3Ccircle cx='200' cy='253' r='0.7' opacity='0.90'/%3E%3Ccircle cx='340' cy='457' r='0.9' opacity='0.50'/%3E%3Ccircle cx='661' cy='307' r='1.4' opacity='0.35'/%3E%3Ccircle cx='684' cy='93' r='1.4' opacity='0.70'/%3E%3Ccircle cx='422' cy='570' r='0.7' opacity='0.70'/%3E%3Ccircle cx='328' cy='782' r='0.9' opacity='0.70'/%3E%3Ccircle cx='36' cy='77' r='0.7' opacity='0.90'/%3E%3Ccircle cx='116' cy='303' r='1.4' opacity='0.35'/%3E%3Ccircle cx='23' cy='707' r='0.7' opacity='0.50'/%3E%3Ccircle cx='220' cy='59' r='1.4' opacity='0.90'/%3E%3Ccircle cx='731' cy='412' r='1.4' opacity='0.35'/%3E%3Ccircle cx='585' cy='650' r='0.9' opacity='0.70'/%3E%3Ccircle cx='350' cy='95' r='1.1' opacity='0.70'/%3E%3Ccircle cx='21' cy='425' r='0.7' opacity='0.50'/%3E%3Ccircle cx='258' cy='729' r='0.7' opacity='0.35'/%3E%3Ccircle cx='67' cy='482' r='1.4' opacity='0.50'/%3E%3Ccircle cx='704' cy='578' r='0.9' opacity='0.90'/%3E%3Ccircle cx='527' cy='201' r='0.9' opacity='0.90'/%3E%3Ccircle cx='665' cy='398' r='0.7' opacity='0.90'/%3E%3C/g%3E%3Cg fill='%23f2c14e'%3E%3Cpath d='M450 231Q450 237 456 237Q450 237 450 243Q450 237 444 237Q450 237 450 231Z'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 790px 790px; }
-:root[data-time='night'] body::before {
-	background:
-		radial-gradient(55% 50% at 90% -6%, rgba(143, 176, 247, .26), transparent 70%),
-		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='530' height='530'%3E%3Cg fill='white'%3E%3Ccircle cx='6' cy='282' r='1.1' opacity='0.35'/%3E%3Ccircle cx='221' cy='197' r='1.4' opacity='0.35'/%3E%3Ccircle cx='49' cy='155' r='0.9' opacity='0.90'/%3E%3Ccircle cx='270' cy='15' r='1.1' opacity='0.70'/%3E%3Ccircle cx='401' cy='81' r='0.7' opacity='0.35'/%3E%3Ccircle cx='219' cy='254' r='0.7' opacity='0.70'/%3E%3Ccircle cx='386' cy='470' r='0.9' opacity='0.90'/%3E%3Ccircle cx='144' cy='401' r='0.9' opacity='0.50'/%3E%3Ccircle cx='324' cy='239' r='0.9' opacity='0.50'/%3E%3Ccircle cx='168' cy='207' r='1.4' opacity='0.90'/%3E%3Ccircle cx='86' cy='437' r='0.7' opacity='0.35'/%3E%3Ccircle cx='117' cy='45' r='1.1' opacity='0.50'/%3E%3Ccircle cx='407' cy='269' r='1.4' opacity='0.90'/%3E%3Ccircle cx='306' cy='185' r='0.7' opacity='0.50'/%3E%3Ccircle cx='239' cy='496' r='0.7' opacity='0.70'/%3E%3Ccircle cx='223' cy='214' r='0.7' opacity='0.35'/%3E%3Ccircle cx='281' cy='427' r='1.4' opacity='0.50'/%3E%3Ccircle cx='67' cy='53' r='0.9' opacity='0.70'/%3E%3Ccircle cx='383' cy='140' r='0.7' opacity='0.70'/%3E%3Ccircle cx='147' cy='467' r='1.1' opacity='0.50'/%3E%3Ccircle cx='41' cy='24' r='1.4' opacity='0.70'/%3E%3Ccircle cx='325' cy='40' r='0.7' opacity='0.35'/%3E%3Ccircle cx='499' cy='74' r='1.1' opacity='0.70'/%3E%3Ccircle cx='145' cy='80' r='0.7' opacity='0.90'/%3E%3C/g%3E%3Cg fill='%23f2c14e'%3E%3C/g%3E%3C/svg%3E") 0 0 / 530px 530px;
-}
-:root[data-time='night'] body::after { opacity: 1; animation: twinkle 5s ease-in-out infinite alternate; }
-@keyframes twinkle { from { opacity: .25; } to { opacity: 1; } }
 a { color: inherit; text-decoration: none; }
 img { max-width: 100%; height: auto; }
 button, a { -webkit-tap-highlight-color: transparent; }
@@ -94,14 +58,9 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outlin
 ::selection { background: var(--star); color: #1c1a3e; }
 h1 { font-family: var(--display); font-weight: 400; }
 
-.wrap { width: min(1140px, calc(100% - 80px)); margin-inline: auto; }
 .display { font-family: var(--display); font-weight: 400; line-height: 1.12; letter-spacing: 0; }
 
-.eyebrow { display: inline-block; color: var(--accent); font-size: 13px; font-weight: 900; letter-spacing: .4px; }
 .period { color: var(--star); }
-
-/* A plank things stand on. */
-.plank { display: block; height: 18px; border-radius: 5px; background: var(--plank); box-shadow: 0 14px 22px -10px var(--shadow); }
 
 /* Pressable keys */
 .button {
@@ -110,46 +69,18 @@ h1 { font-family: var(--display); font-weight: 400; }
 	transition: transform .1s, box-shadow .1s;
 }
 .primary { background: var(--btn-bg); color: var(--btn-ink); box-shadow: 0 5px 0 var(--btn-edge); }
-.secondary { background: var(--surface); color: var(--ink); box-shadow: 0 5px 0 var(--edge); }
 .button:hover { transform: translateY(-2px); }
 .primary:hover { box-shadow: 0 7px 0 var(--btn-edge); }
-.secondary:hover { box-shadow: 0 7px 0 var(--edge); }
 .button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--btn-edge); }
 
-/* Illustrations are prints stuck to the wall. */
-.art { position: relative; min-width: 0; transform: rotate(1.6deg); }
-.art img {
-	display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover;
-	border: 10px solid #fff; border-radius: 4px; box-shadow: 0 18px 30px -12px var(--shadow);
-}
-.art::before {
-	content: ''; position: absolute; z-index: 1; top: -11px; left: 50%; width: 92px; height: 26px; margin-left: -46px;
-	background: color-mix(in srgb, var(--star) 72%, transparent); transform: rotate(-3deg);
-}
-.art .tag {
-	position: absolute; z-index: 1; bottom: -12px; right: -10px; background: var(--star); color: #1c1a3e;
-	padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 900; transform: rotate(-4deg);
-}
-
 .text-link {
-	display: inline-flex; align-items: center; gap: 12px; color: var(--accent);
-	font-size: 15px; font-weight: 800; border-bottom: 2px solid var(--sky); padding-bottom: 4px; transition: gap .2s;
+	display: inline-flex; align-items: center; gap: 6px; color: var(--accent);
+	font-size: 15px; font-weight: 800; border-bottom: 2px solid var(--sky); padding-bottom: 4px;
 }
-.text-link:hover { gap: 18px; }
 
-.section-top { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 36px; }
-.section-top h2 { font-family: var(--display); font-weight: 400; font-size: clamp(32px, 4.1vw, 50px); line-height: 1.15; margin: 8px 0 0; }
+.text-link:hover { border-color: currentColor; }
 
-@media (max-width: 850px) {
-	:root { --nix-w: clamp(120px, 34vw, 150px); }
-	.wrap { width: min(100% - 42px, 620px); }
-	.section-top { flex-direction: column; align-items: start; }
-}
-@media (max-width: 480px) {
-	.wrap { width: calc(100% - 32px); }
-	.art img { border-width: 7px; }
-}
 @media (prefers-reduced-motion: reduce) {
-	html { scroll-behavior: auto; transition: none; }
-	:root[data-time='night'] body::after { animation: none; }
+	html, .button { transition: none; }
+	.button:hover, .button:active { transform: none; }
 }

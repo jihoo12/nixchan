@@ -1,7 +1,7 @@
 // Hollis, an old owl who lives under Cloudrest, on a ledge of one of the crags hanging from the
 // great island: the one nearest the Windspout, so the way down to her is to let the wind go early
 // and glide in under the rock. Nobody tells you she's there (Pebble only says she's seen eyes in the
-// dark under the island, and the feather she lost is at the sky gate on /experimental). Find her and
+// dark under the island, and the feather she lost is at the sky gate in the studio). Find her and
 // she teaches Nixchan to dash, the way the swifts do down there: Q (or the » button), a quick dart
 // the way she's heading, on her feet or once in the air.
 //
@@ -243,8 +243,8 @@ export function createOwl(ctx: OwlContext) {
 	glow.position.set(0, 1.1, 0.6);
 	root.add(glow);
 
-	// Her lost feather, on the ledge beside her once Nixchan's found it (it's at the sky gate on
-	// /experimental, and picking it up there brings it here).
+	// Her lost feather, on the ledge beside her once Nixchan's found it (it's at the sky gate in
+	// the studio, and picking it up there brings it here).
 	const featherFound = loadText('feather') === '1';
 	if (featherFound) {
 		const quill = new THREE.Group();

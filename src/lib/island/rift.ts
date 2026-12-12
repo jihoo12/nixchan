@@ -11,6 +11,8 @@ import { loadJSON } from './save';
 import type { Theme } from './theme';
 import { damp } from '../nixkit/util';
 import { to as inSite } from '../base';
+import { withOptions } from '../travel';
+import { pick } from './lang';
 
 const THROUGH = inSite('/monochrome/');
 /** How far in from the altar the rift hangs, towards the middle of the island. */
@@ -75,7 +77,7 @@ export function createIslandRift(ctx: { scene: THREE.Scene; theme: Theme; stones
 		document.body.append(fade);
 		requestAnimationFrame(() => (fade.style.opacity = '1'));
 		const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		setTimeout(() => location.assign(THROUGH), reduce ? 0 : 650);
+		setTimeout(() => location.assign(withOptions(THROUGH)), reduce ? 0 : 650);
 	};
 
 	const near = (r: number) => Math.hypot(ctx.pos.x - spot.x, ctx.pos.z - spot.z) < r && Math.abs(ctx.pos.y - ground) < 2.5;
@@ -84,10 +86,10 @@ export function createIslandRift(ctx: { scene: THREE.Scene; theme: Theme; stones
 		/** E by the rift: through it, once it's open; otherwise a hint, close by the altar. */
 		offer: (): Offer | null => {
 			if (!ctx.canAct() || leaving) return null;
-			if (rift.open > 0.9 && near(2.2)) return { label: 'Step into the grey rift', go: leave };
+			if (rift.open > 0.9 && near(2.2)) return { label: pick({ en: 'Step into the grey rift', ko: '잿빛 틈새로 들어가기' }), go: leave };
 			if (rift.open < 0.05 && near(1.6)) {
-				if (!summited) return { label: 'The air between the stones hums, but nothing opens' };
-				if (!night) return { label: 'The air here is thin. Perhaps after dark?' };
+				if (!summited) return { label: pick({ en: 'The air between the stones hums, but nothing opens', ko: '돌 사이에서 소리가 나지만 아직 열리지 않아요.' }) };
+				if (!night) return { label: pick({ en: 'The air here is thin. Perhaps after dark?', ko: '공기가 희미하게 떨려요. 해가 지면 어떨까요?' }) };
 			}
 			return null;
 		},

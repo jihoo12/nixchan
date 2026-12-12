@@ -13,6 +13,8 @@
 // make it especially well. The smithy, the anvil, the ingots and the ore are Blender models
 // (tools/island-forge); her hammer and her Smith clip are part of her own (tools/nixchan-3d).
 import * as THREE from 'three';
+import { lang } from './lang';
+import { place } from './places';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { NixClip, NixFigure } from '../experimental/nix-figure';
 import type { Feature } from './features';
@@ -165,7 +167,7 @@ export function createForge(ctx: ForgeContext) {
 		return high - 0.05;
 	})();
 	const floorY = base + FLOOR.top;
-	ctx.places.push({ id: 'forge', name: 'The Old Forge', x: site.x, z: site.z, r: 6, clear: 0 });
+	ctx.places.push({ ...place('forge', lang), x: site.x, z: site.z, r: 6, clear: 0 });
 
 	// What she walks on and round: the floor (in round steps, since that's what the ground knows),
 	// the posts, the furnace, the bellows, the back wall, the trough and the anvil.

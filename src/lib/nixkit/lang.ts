@@ -1,7 +1,5 @@
-// Which language a page with Nixchan in it speaks: the site's. Reading a Korean page (/ko/…) or
-// pressing the site's language sign remembers it (components/BaseHead.astro,
-// components/Header.astro); pages with no /ko/ address of their own (the island, the games) read
-// what was remembered. ?lang=ko or ?lang=en on the URL tries one without changing it.
+// The Korean studio and the language switch remember the visitor's choice. The Island and
+// its rooms use that language unless the URL requests ?lang=ko or ?lang=en for this visit.
 import type { Lang } from '../../i18n';
 
 export type { Lang };

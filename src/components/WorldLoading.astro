@@ -1,0 +1,54 @@
+---
+import { Image } from 'astro:assets';
+import { to } from '../lib/base';
+import beach from '../assets/nixchan/nixchan-island-3d-01.png';
+
+interface Props { area: 'island' | 'home' | 'monochrome' }
+const { area } = Astro.props;
+const onIsland = area === 'island';
+const back = to(area === 'home' ? '/island/?from=home' : '/island/?from=rift');
+const [en, ko] = {
+	island: ['Nixchan is on her way…', '닉스쨩이 섬으로 가고 있어요…'],
+	home: ['Stepping inside…', '집에 들어가고 있어요…'],
+	monochrome: ['Stepping through the rift…', '틈새를 지나고 있어요…'],
+}[area];
+---
+<div class="arrival" data-loading>
+	<div class="welcome">
+		{onIsland && <Image class="beach" src={beach} alt="" width={960} loading="eager" />}
+		{onIsland && <h1 data-ui-ko="닉스쨩의 섬">Nixchan’s Island</h1>}
+		<p role="status" data-loading-note data-ui-ko={ko} hidden>{en}</p>
+		<noscript><p>JavaScript is needed to play.</p><p lang="ko">플레이하려면 자바스크립트를 켜 주세요.</p></noscript>
+		<div class="actions">
+			{onIsland
+				? <a data-studio-home href={to('/')} data-ui-ko="← 3D 홈">← 3D home</a>
+				: <a data-return href={back} data-ui-ko="← 섬으로">← Island</a>}
+			<button type="button" data-retry data-ui-ko="다시 시도" hidden>Try again</button>
+		</div>
+	</div>
+</div>
+
+<style>
+	/* Keep the game controls out of the tab order until they can be used. */
+	:global(body:has(> [data-loading]:not([hidden])) > :not([data-loading])) { visibility: hidden; }
+	.arrival {
+		position: fixed; inset: 0; z-index: 65; display: flex; padding: 20px; overflow-y: auto;
+		background: var(--bg); color: var(--ink); font: 800 16px/1.5 var(--sans); text-align: center;
+	}
+	.arrival[hidden], .arrival [hidden] { display: none; }
+	.welcome { width: min(100%, 28rem); margin: auto; }
+	.beach {
+		display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; transform: rotate(-2deg);
+		border: 8px solid var(--surface); box-shadow: 0 16px 22px -12px var(--shadow); margin-bottom: 32px;
+	}
+	h1 { font: 400 clamp(30px, 6vw, 44px)/1.1 var(--display); margin: 0; }
+	p { margin: 12px 0; color: var(--muted); text-wrap: balance; word-break: keep-all; }
+	.actions { display: flex; align-items: center; justify-content: center; gap: 10px; }
+	a, button {
+		display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border: 0;
+		font: 900 14px var(--sans); color: var(--accent); border-radius: 12px;
+	}
+	a:hover { text-decoration: underline; }
+	button { background: var(--surface); box-shadow: 0 3px 0 var(--edge); cursor: pointer; }
+	@media (max-height: 510px) { .beach { display: none; } }
+</style>

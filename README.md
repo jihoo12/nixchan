@@ -1,27 +1,41 @@
 # Nixchan
 
-Nixchan, a child of snow (*nix* is Latin for snow), and her Island: a small open world with
-gardening, fishing, crafting, exploring and room to stop by the fire. Built with TypeScript, three.js
-and Astro, and published on GitHub Pages at [jihoo12.github.io/nixchan](https://jihoo12.github.io/nixchan/).
+Walk through [Jihoo’s 3D studio](https://jihoo12.github.io/nixchan/) with Nixchan, a child of snow
+(*nix* is Latin for snow). Step through the sky gate to [Nixchan’s Island](https://jihoo12.github.io/nixchan/island/)
+for gardening, fishing, crafting and a quiet spot by the fire. Built with TypeScript, three.js and Astro.
 
 She started out as a little NixOS personification on [jihoo's site](https://jihoo12.github.io/)
 ([jihoo12/jihoo12.github.io](https://github.com/jihoo12/jihoo12.github.io)), and grew into a
 character of her own; this repository was split out of that one, history and all.
 
-## Pages
+## Exploring the site
 
-The [Island](https://jihoo12.github.io/nixchan/island/) is the main game and the site entry point. The bilingual character
-profile is at `/about/` and `/ko/about/` under the site's `/nixchan/` base. The cottage interior
-(`/home/`), the grey place through the rift (`/monochrome/`), and the 3D path beyond the sky gate
-(`/experimental/`) are still part of the Island's journey.
+The site is published under `/nixchan/`. Use `to('/island/')` from `src/lib/base.ts` for its own links.
+The parent site shares the same origin and browser storage.
 
-The former Gallery and separate games are not shipped in the site build. Their source and credits
-are kept in the repository; old Gallery and game bookmarks lead to the Island instead. Nixkit's
-standalone game runner is not loaded by the Island. The Island and its linked areas still use shared
-Nixkit code for movement, input, rendering, menus and save handling.
+| Destination | Address |
+| --- | --- |
+| 3D studio | [English](https://jihoo12.github.io/nixchan/) · [한국어](https://jihoo12.github.io/nixchan/ko/) |
+| Nixchan’s Island | [Play](https://jihoo12.github.io/nixchan/island/) · [한국어](https://jihoo12.github.io/nixchan/island/?lang=ko) |
 
-Links to pages of this site go through `src/lib/base.ts` (`to('/island/')` is `/nixchan/island/`).
-Saves are in `localStorage`, which this site shares with jihoo's (the same origin).
+Scroll or pick a stop on the bottom bar to visit the studio, projects, notes, comics and sky gate.
+**Free walk** on desktop lets you move with **WASD**, drag to look around, run with **Shift** and
+sit down or get up with **E**. Press **Esc** to return to the path. The Island button works from
+every stop. At the end, click the little lighthouse island to play or choose **Start with the story**.
+The gate shows the number of places already discovered in this browser.
+
+`src/components/Studio.astro` supplies both languages and useful links even without a 3D renderer.
+`src/lib/experimental/studio.ts` loads the 3D scene and, on Pages, recent work from the parent
+site's `/home-scene.json`. The local server uses built-in recommendations. The lighthouse model
+in `miniature.ts` uses the same tree geometry as the Island. All the other models are checked in,
+so developing and building the site works without Blender.
+
+The cottage (`/home/`) and the grey place (`/monochrome/`) are rooms in the Island. The sitemap
+lists only the two studio languages and the Island. Previous `/experimental/` bookmarks reach the
+studio. The old profile links reach the sky gate in their original language. Gallery, skills and
+standalone game bookmarks go to the Island. The games and their credits remain in `src/games/`,
+and the former trailer and poster are in `archive/gallery/`. The Island and its rooms still use
+Nixkit for movement, input, rendering, menus and saves.
 
 ## Development
 
@@ -30,7 +44,10 @@ Tools come from the Nix flake (`nix develop`), which provides Node.js:
 ```sh
 nix develop
 npm ci
-astro dev --background   # then open http://localhost:4321/nixchan/ ; stop with `astro dev stop`
+astro dev --background   # open http://localhost:4321/nixchan/
+astro dev status
+astro dev logs
+astro dev stop
 npm run check            # types (astro check)
 npm run check:games
 npm test                 # Nixkit's unit tests (tools/test-nixkit-*.mjs)
@@ -38,12 +55,18 @@ npm run build
 node --test tools/test-island-site.mjs  # verify the generated Pages routes
 ```
 
-To look at the 3D pages, use a real browser on a real GPU. Headless Chromium draws them with a
-software renderer, which neither looks nor runs like the real thing.
+Check the 3D pages in Chrome on a real GPU. For agent-assisted visual checks use Claude in Chrome,
+as described in [AGENTS.md](AGENTS.md). The Node tests exercise geometry, framing, travel and built
+links without drawing the scene.
 
 ## Nixchan's Island
 
-A toon island for Nixchan to roam: places to find, a map that fills in as she explores, a glider, fishing, a garden, Pebble the otter at the market stand, the Old Forge (iron ore to mine, tools to make better, and machines that look after the garden), and Cloudrest, islands floating in the sky that the Windspout's wind carries her glider up to: a ring temple, a lake with fish of its own, a spire, and crystals that grow back after she gathers their sky shards. It is TypeScript and three.js, with no physics engine: the island is a heightfield, so all movement asks is how high the ground is (and, under the sky island, how high she is).
+The first visit shows a short movement hint on the beach. Press **H** or tap **?** for the full guide.
+
+Explore to fill in the map, grow a garden, visit Pebble the otter at the market and mine ore for
+the Old Forge. The Windspout carries Nixchan’s glider to Cloudrest, a group of islands in the sky
+with a ring temple, a lake with fish of its own, a spire and crystals that regrow. A heightfield
+tells Nixchan how high the ground is, with her own height deciding which surface is under her.
 
 On the homestead, the cottage porch faces the garden across a flat yard, with the Old Forge
 in a side yard. Follow the footpath past the garden to visit Pebble's market on the village green.
@@ -65,7 +88,7 @@ The page is `src/pages/island/index.astro` (HTML/CSS for the menus and prompts),
 | --- | --- |
 | `game.ts` | Puts the island together and runs the frame |
 | `terrain.ts`, `features.ts` | Heightfield, pier, and what stands on the ground (`groundAt`) |
-| `layout.ts`, `scatter.ts` | Where the places go; rocks, trees and flowers |
+| `places.ts`, `layout.ts`, `scatter.ts` | Place IDs and translated names, landmark positions, rocks, trees and flowers |
 | `sky.ts`, `water.ts`, `theme.ts` | Light, sky, sea, and day/night (parts register with `theme.on`) |
 | `landmarks.ts` | Lighthouse, campfire, standing stones, chest, buoy |
 | `skyisle.ts` | Cloudrest, the islands in the sky, and the Windspouts that lift her up to them |
@@ -75,7 +98,7 @@ The page is `src/pages/island/index.astro` (HTML/CSS for the menus and prompts),
 | `house.ts` | Her cottage: the porch, the wardrobe and mirror, and the front door into `/nixchan/home/` |
 | `talk.ts` | The conversation box and speech bubble everyone she talks to shares |
 | `owl.ts` | Somebody who lives somewhere hard to find (spoilers inside) |
-| `tortoise.ts`, `fourthwall.ts` | Parmen on the Lonely Islet, and the island's only door out: through the screen to `/nixchan/experimental/` |
+| `tortoise.ts`, `fourthwall.ts` | Parmen on the Lonely Islet and the secret way through the screen back to the 3D studio |
 | `forge.ts` | The smithy: ore veins, smelting (iron, and ashen ore from the grey place), and the upgrades made at the anvil |
 | `machines.ts` | Sprinklers and Sprocket the clockwork helper, looking after the garden |
 | `rift.ts` | The grey rift at the standing stones, through to `/nixchan/monochrome/` |
@@ -98,11 +121,10 @@ the ink lines round Pebble, Hollis, Parmen, the fish and the garden. And its fra
 engine's: `game.ts` makes an engine, puts Nixchan in it with `createNixchan` on the island's terrain,
 and adds each part of the island to it as a system, in the engine's order.
 
-On smaller touch screens the Island keeps the same world and controls, but draws its 3D
-canvas at at most 1.25× device scale without multisample antialiasing. Its HTML controls
-stay at full device resolution. Use `?quality=high` for the desktop draw settings, or
+On smaller touch screens the studio, the Island and its rooms draw their 3D canvases at up to
+1.25× device scale without multisample antialiasing. HTML controls stay at full resolution. Use `?quality=high` for the desktop draw settings, or
 `?quality=low` to use the lighter settings on any device. These options can be combined
-with `?webgl` via `&`.
+with `?webgl` via `&` and follow the visitor between scenes.
 
 To add something she can do, register it with `interactions.add(() => ({ label, go }))`. To add a landmark, add a function to `landmarks.ts`.
 
@@ -133,7 +155,7 @@ GitHub Actions builds and publishes the site at [jihoo12.github.io/nixchan](http
 All the artwork is Nixchan and her world, drawn and modelled by jihoo:
 
 - **Illustrations** — `src/assets/nixchan/*.png`, optimized at build time by `astro:assets`. (The rest of her illustrations are on jihoo's site.)
-- **Live Nixchan** — `src/assets/nixchan/live/`, the parts (body, eyes, legs) of the Nixchan who perches on cards.
+- **Live Nixchan** — `src/assets/nixchan/live/`, body, eyes and legs for the studio’s 2D character option.
 - **3D Nixchan** — `src/assets/nixchan/nixchan-3d.glb`, built by `tools/nixchan-3d/build.py`.
 - **Island, house, path and grey place models** — `src/assets/island/`, `src/assets/home/`, `src/assets/experimental/`, `src/assets/monochrome/`, built by the Blender scripts in `tools/`.
 

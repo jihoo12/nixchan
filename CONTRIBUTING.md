@@ -1,9 +1,9 @@
-# Contributing to Nixchan's Island
+# Contributing to the 3D studio and Nixchan's Island
 
-The live site now focuses on the Island. For contributions to the Island, check the development
+For work on the 3D studio, the Island or one of its rooms, check the development
 commands in the [README](README.md#development) and the repository instructions in [AGENTS.md](AGENTS.md).
-The previous Gallery submission workflow is retained below for reference only: standalone
-game submissions no longer get a published play page or a Gallery portal.
+The previous Gallery workflow below is an archive. Standalone games stay in source with their
+credits and tests. Old bookmarks redirect to the Island.
 
 ---
 

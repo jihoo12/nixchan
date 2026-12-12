@@ -2,6 +2,7 @@
 import { to } from '../../lib/base';
 // Nixchan's island: a little open world where the 3D Nixchan roams an island and the sea round it.
 import BaseHead from '../../components/BaseHead.astro';
+import WorldLoading from '../../components/WorldLoading.astro';
 import IslandLookout from '../../components/IslandLookout.astro';
 import IslandBuild from '../../components/IslandBuild.astro';
 import nixModel from '../../assets/nixchan/nixchan-3d.glb?url';
@@ -23,27 +24,27 @@ const description = "Roam a little toon island with Nixchan: climb, swim, glide,
 		<BaseHead title={title} description={description} viewportFitCover />
 	</head>
 	<body class="isle">
-		<canvas class="stage" data-stage data-model={nixModel} data-fish-model={fishModel} data-farm-model={farmModel} data-otter-model={otterModel} data-sky-model={skyModel} data-forge-model={forgeModel} data-power-model={powerModel} data-tortoise-model={tortoiseModel} data-house-model={houseModel} aria-label="Nixchan on her island"></canvas>
+		<canvas class="stage" data-stage data-model={nixModel} data-fish-model={fishModel} data-farm-model={farmModel} data-otter-model={otterModel} data-sky-model={skyModel} data-forge-model={forgeModel} data-power-model={powerModel} data-tortoise-model={tortoiseModel} data-house-model={houseModel} aria-label="Nixchan on her island" data-ui-label-ko="닉스쨩의 섬"></canvas>
 
 		<header class="bar">
 			<span class="brand">nixchan<span class="period">.</span></span>
-			<span class="badge">island</span>
+			<span class="badge" data-ui-ko="섬">island</span>
 			<span class="spacer"></span>
-			<a class="pill" data-island-about href={to('/about/')}>About</a>
+			<a class="pill studio-link" data-studio-home href={to('/')} data-ui-ko="← 3D 홈">← 3D home</a>
 			<button class="pill build-toggle" type="button" data-build-toggle
 				aria-label="Build (B)" aria-keyshortcuts="B" data-build-ko-label="짓기 (B)"
 				aria-expanded="false" aria-controls="island-build-picker">
 				<span data-build-ko="짓기">Build</span><kbd aria-hidden="true">B</kbd>
 			</button>
-			<button class="pill" type="button" data-open="bag" aria-label="Bag (I)">Bag</button>
-			<button class="pill help" type="button" data-open="help" aria-label="Help (H)">?</button>
+			<button class="pill" type="button" data-open="bag" aria-label="Bag (I)" data-ui-ko="가방" data-ui-label-ko="가방 (I)">Bag</button>
+			<button class="pill help" type="button" data-open="help" aria-label="Help (H)" data-ui-label-ko="도움말 (H)">?</button>
 		</header>
 
 		<div class="banner" data-banner aria-live="polite">
 			<p class="banner-name" data-banner-name></p>
 			<p class="banner-note" data-banner-note hidden></p>
 		</div>
-		<button class="map" type="button" data-map-open aria-label="Open the map">
+		<button class="map" type="button" data-map-open aria-label="Open the map" data-ui-label-ko="지도 열기">
 			<canvas data-map width="150" height="150" aria-hidden="true"></canvas>
 		</button>
 
@@ -79,17 +80,17 @@ const description = "Roam a little toon island with Nixchan: climb, swim, glide,
 		</div>
 
 		<div class="stick" data-stick hidden aria-hidden="true"><div class="knob" data-knob></div></div>
-		<button class="jump" type="button" data-jump aria-label="Jump">⤒</button>
-		<button class="dash" type="button" data-dash hidden aria-label="Dash">»</button>
+		<button class="jump" type="button" data-jump aria-label="Jump" data-ui-label-ko="점프">⤒</button>
+		<button class="dash" type="button" data-dash hidden aria-label="Dash" data-ui-label-ko="대시">»</button>
 
 		<div class="atlas" data-atlas hidden role="dialog" aria-modal="true" aria-labelledby="atlas-title">
 			<div class="atlas-card">
-				<h2 id="atlas-title" class="sr-only">Menu</h2>
+				<h2 id="atlas-title" class="sr-only" data-ui-ko="메뉴">Menu</h2>
 				<div class="tabs" role="tablist">
-					<button type="button" role="tab" aria-selected="false" data-tab="bag">Bag</button>
-					<button type="button" role="tab" aria-selected="true" data-tab="map">Map</button>
-					<button type="button" role="tab" aria-selected="false" data-tab="fish">Fish book</button>
-					<button type="button" role="tab" aria-selected="false" data-tab="help">Help</button>
+					<button type="button" role="tab" aria-selected="false" data-tab="bag" data-ui-ko="가방">Bag</button>
+					<button type="button" role="tab" aria-selected="true" data-tab="map" data-ui-ko="지도">Map</button>
+					<button type="button" role="tab" aria-selected="false" data-tab="fish" data-ui-ko="물고기 도감">Fish book</button>
+					<button type="button" role="tab" aria-selected="false" data-tab="help" data-ui-ko="도움말">Help</button>
 				</div>
 				<div data-panel="bag" hidden>
 					<div class="bag" data-bag></div>
@@ -188,7 +189,7 @@ const description = "Roam a little toon island with Nixchan: climb, swim, glide,
 						</section>
 						<section>
 							<h3>The way out</h3>
-							<p>There's no door off the island. But an old tortoise sits out on the Lonely Islet, a swim from the beach, and he has some odd ideas about which side of the glass anyone's really on. Ask him, if you're ready to go back to the 3D home.</p>
+							<p>Choose 3D home at the top to return to Jihoo’s path. For a more unusual way back, swim to the Lonely Islet and ask the old tortoise who lives there.</p>
 						</section>
 						<section>
 							<h3>Menus</h3>
@@ -286,7 +287,7 @@ const description = "Roam a little toon island with Nixchan: climb, swim, glide,
 						</section>
 						<section>
 							<h3>나가는 길</h3>
-							<p>섬에는 밖으로 나가는 문이 없어요. 하지만 해변에서 헤엄쳐 갈 수 있는 외딴섬에 늙은 거북이가 앉아 있는데, 누가 정말 유리의 어느 쪽에 있는지에 대해 묘한 생각을 품고 있어요. 3D 홈으로 돌아갈 준비가 되면 그에게 물어보세요.</p>
+							<p>위쪽의 ‘3D 홈’을 누르면 지후의 산책길로 돌아가요. 조금 특별한 방법으로 돌아가고 싶다면 외딴섬까지 헤엄쳐 가서 늙은 거북이에게 물어보세요.</p>
 						</section>
 						<section>
 							<h3>메뉴</h3>
@@ -301,72 +302,64 @@ const description = "Roam a little toon island with Nixchan: climb, swim, glide,
 						</section>
 					</div>
 				</div>
-				<button class="button primary" type="button" data-atlas-close>Back to the island</button>
+				<button class="button primary" type="button" data-atlas-close data-ui-ko="섬으로 돌아가기">Back to the island</button>
 			</div>
 		</div>
 		<div class="atlas shop" data-shop hidden role="dialog" aria-modal="true" aria-labelledby="shop-title">
 			<div class="atlas-card">
-				<h2 id="shop-title" class="shop-title">Pebble's stand</h2>
+				<h2 id="shop-title" class="shop-title" data-ui-ko="페블의 가판대">Pebble's stand</h2>
 				<p class="coins" data-coins>0 coins</p>
 				<div class="shop-columns">
 					<section>
-						<h3>Seeds</h3>
+						<h3 data-ui-ko="씨앗">Seeds</h3>
 						<ul class="shop-list" data-shop-buy></ul>
 					</section>
 					<section>
-						<h3>Sell</h3>
+						<h3 data-ui-ko="판매">Sell</h3>
 						<ul class="shop-list" data-shop-sell></ul>
 					</section>
 				</div>
-				<button class="button primary" type="button" data-shop-close>Back to the garden</button>
+				<button class="button primary" type="button" data-shop-close data-ui-ko="텃밭으로 돌아가기">Back to the garden</button>
 			</div>
 		</div>
 		<div class="atlas shop" data-forge hidden role="dialog" aria-modal="true" aria-labelledby="forge-title">
 			<div class="atlas-card">
-				<h2 id="forge-title" class="shop-title">The Old Forge</h2>
-				<p class="coins">Smelt ore into ingots, and make your tools better.</p>
+				<h2 id="forge-title" class="shop-title" data-ui-ko="옛 대장간">The Old Forge</h2>
+				<p class="coins" data-ui-ko="광석을 녹여 주괴를 만들고 도구를 업그레이드해요.">Smelt ore into ingots, and make your tools better.</p>
 				<div class="shop-columns forge-columns">
 					<section>
 						<ul class="shop-list" data-forge-list></ul>
 					</section>
 				</div>
-				<button class="button primary" type="button" data-forge-close>Back to the island</button>
+				<button class="button primary" type="button" data-forge-close data-ui-ko="섬으로 돌아가기">Back to the island</button>
 			</div>
 		</div>
 		<aside class="wardrobe" data-wardrobe hidden aria-labelledby="wardrobe-title">
-			<h2 id="wardrobe-title">Wardrobe</h2>
-			<p class="wardrobe-label">Hoodie</p>
+			<h2 id="wardrobe-title" data-ui-ko="옷장">Wardrobe</h2>
+			<p class="wardrobe-label" data-ui-ko="후드티">Hoodie</p>
 			<div class="swatches" data-wardrobe-hoodie></div>
-			<p class="wardrobe-label">Logo</p>
+			<p class="wardrobe-label" data-ui-ko="로고">Logo</p>
 			<div class="logos" data-wardrobe-logos></div>
 			<div data-wardrobe-logo-colour-row>
-				<p class="wardrobe-label">Logo colour</p>
+				<p class="wardrobe-label" data-ui-ko="로고 색">Logo colour</p>
 				<div class="swatches" data-wardrobe-logo-colour></div>
 			</div>
-			<p class="wardrobe-label">Hat</p>
+			<p class="wardrobe-label" data-ui-ko="모자">Hat</p>
 			<div class="hats" data-wardrobe-hats></div>
 			<div data-wardrobe-hat-colour-row>
-				<p class="wardrobe-label">Hat colour</p>
+				<p class="wardrobe-label" data-ui-ko="모자 색">Hat colour</p>
 				<div class="swatches" data-wardrobe-hat-colour></div>
 			</div>
-			<button class="button primary" type="button" data-wardrobe-done>All dressed</button>
+			<button class="button primary" type="button" data-wardrobe-done data-ui-ko="갈아입기 완료">All dressed</button>
 		</aside>
 		<IslandLookout />
-		<p class="loading" data-loading>Nixchan is on her way…</p>
-		<noscript><p class="loading">The island needs JavaScript to run.</p></noscript>
+		<WorldLoading area="island" />
 	</body>
 </html>
 
 <script>
-	import { startIsland } from '../../lib/island/game';
+	import { enterWorld } from '../../lib/island/arrival';
 	import { lang } from '../../lib/island/lang';
-	import { to } from '../../lib/base';
-
-	const about = document.querySelector<HTMLAnchorElement>('[data-island-about]');
-	if (about && lang === 'ko') {
-		about.textContent = '소개';
-		about.href = to('/ko/about/');
-	}
 
 	if (lang === 'ko') {
 		for (const node of document.querySelectorAll<HTMLElement>('[data-build-picker], [data-build-active], [data-build-status]'))
@@ -380,12 +373,11 @@ const description = "Roam a little toon island with Nixchan: climb, swim, glide,
 	}
 
 	// No day-and-night button here: to pass the time, she sleeps in her bed at home (home/room.ts).
-	startIsland();
+	void enterWorld(() => import('../../lib/island/game').then(({ startIsland }) => startIsland()));
 </script>
 
 <style>
 	:global(html:has(body.isle)), :global(body.isle) { overflow: hidden; height: 100%; }
-	:global(body.isle::before), :global(body.isle::after) { display: none; }
 	:global(body.isle) {
 		background: var(--bg); overscroll-behavior: none;
 		--safe-top: env(safe-area-inset-top, 0px);
@@ -428,7 +420,7 @@ const description = "Roam a little toon island with Nixchan: climb, swim, glide,
 		font: 900 10px/1.3 var(--sans);
 	}
 	@media (pointer: coarse), (max-width: 540px) { .build-toggle kbd { display: none; } }
-	@media (pointer: coarse) { .build-toggle { min-height: 44px; } }
+	.studio-link { white-space: nowrap; }
 
 	/* A place's name fades in across the top of the screen as she arrives there. */
 	.banner {
@@ -443,6 +435,7 @@ const description = "Roam a little toon island with Nixchan: climb, swim, glide,
 		text-shadow: 0 2px 0 #2c2a52, 0 0 18px rgba(28, 26, 62, 0.45);
 	}
 	.banner-note {
+		max-width: 100%; text-wrap: balance; word-break: keep-all;
 		display: inline-block; margin-top: 8px !important; padding: 3px 12px; border-radius: 999px;
 		background: var(--star); color: #1c1a3e; font-size: 13px; font-weight: 900;
 	}
@@ -811,11 +804,6 @@ const description = "Roam a little toon island with Nixchan: climb, swim, glide,
 		.reel-hint .touch { display: inline; }
 	}
 
-	.loading {
-		position: fixed; z-index: 40; inset: 0; margin: 0; display: grid; place-items: center; padding: 16px; text-align: center;
-		background: var(--bg); color: var(--ink); font: 900 20px var(--sans);
-	}
-	.loading[hidden] { display: none; }
 
 	@media (max-width: 640px) {
 		.badge { display: none; }
@@ -828,10 +816,17 @@ const description = "Roam a little toon island with Nixchan: climb, swim, glide,
 		.bar { gap: 8px; }
 		.pill { padding: 8px 11px; }
 	}
+	@media (max-width: 460px) {
+		.brand, .bar .spacer { display: none; }
+		.studio-link { margin-right: auto; }
+	}
 	@media (max-width: 400px) {
 		.bar { gap: 6px; padding-inline: var(--hud-left) var(--hud-right); }
-		.brand { font-size: clamp(19px, 6vw, 24px); }
 		.pill { padding-inline: 8px; font-size: 14px; }
+	}
+	@media (max-width: 365px) {
+		.tabs { gap: 4px; }
+		.tabs button { padding-inline: 7px; font-size: 14px; }
 	}
 	@media (pointer: coarse) and (max-height: 550px) {
 		.badge { display: none; }

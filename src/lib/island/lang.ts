@@ -1,8 +1,5 @@
-// Which language the island (and the 3D home's prologue into it) speaks: the site's, as Nixkit
-// works it out (nixkit/lang.ts: what was remembered, or ?lang=ko / ?lang=en to try one).
-//
-// So far it's the people Nixchan talks to, the prologue and the help that speak Korean; the rest is
-// to come.
+// The Island reads the saved site language or an explicit ?lang=ko / ?lang=en override.
+// Its menus, places, help and conversations have Korean text. Some items still use English.
 // Names to keep the same everywhere when it does:
 //   Pebble 페블 · Parmen 파르멘 · Hollis 홀리스 · Nixchan 닉스쨩
 //   Cloudrest 구름쉼터 · the Windspout 바람기둥 · the Sky Spire 하늘 첨탑 · Temple of the Winds 바람의 신전

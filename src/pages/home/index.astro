@@ -3,10 +3,11 @@ import { to } from '../../lib/base';
 // Inside Nixchan's house, reached through the front door of her house on /island (and back out of
 // it). The room and everything in it is drawn by src/lib/home/room.ts.
 import BaseHead from '../../components/BaseHead.astro';
+import WorldLoading from '../../components/WorldLoading.astro';
 import nixModel from '../../assets/nixchan/nixchan-3d.glb?url';
 import roomModel from '../../assets/home/room.glb?url';
 
-const title = "Nixchan's house (experimental)";
+const title = "Nixchan's house";
 const description = "Inside Nixchan's house on her island: her room, her bed, and a nap.";
 ---
 <!doctype html>
@@ -16,51 +17,36 @@ const description = "Inside Nixchan's house on her island: her room, her bed, an
 		<meta name="robots" content="noindex" />
 	</head>
 	<body class="home">
-		<canvas class="stage" data-room data-model={nixModel} data-room-model={roomModel} aria-label="Inside Nixchan's house"></canvas>
+		<canvas class="stage" data-room data-model={nixModel} data-room-model={roomModel} aria-label="Inside Nixchan's house" data-ui-label-ko="닉스쨩의 방"></canvas>
 
 		<header class="bar">
-			<a class="brand" href={to('/')}>nixchan<span class="period">.</span></a>
-			<span class="badge">home · experimental</span>
+			<a class="brand" data-return href={to('/island/?from=home')}>nixchan<span class="period">.</span></a>
+			<span class="badge" data-ui-ko="집">home</span>
 			<span class="spacer"></span>
-			<button class="pill clock" type="button" data-clock aria-label="Switch between day and night"><span class="sun" aria-hidden="true">☀</span><span class="moon" aria-hidden="true">☾</span></button>
+			<a class="pill" data-return href={to('/island/?from=home')} data-ui-ko="섬으로">Island</a>
+			<button class="pill clock" type="button" data-clock aria-label="Switch between day and night" data-ui-label-ko="낮과 밤 바꾸기"><span class="sun" aria-hidden="true">☀</span><span class="moon" aria-hidden="true">☾</span></button>
 		</header>
 
 		<p class="act-prompt" data-act-prompt hidden><kbd>E</kbd><span data-act-text></span></p>
 		<button class="act" type="button" data-act hidden>Do</button>
 		<p class="keyhint" aria-hidden="true">
-			<span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> run · or click the floor</span>
-			<span class="touch">Tap the floor to walk there</span>
+			<span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span data-ui-ko="걷기">walk</span> · <kbd>Shift</kbd> <span data-ui-ko="달리기 · 바닥을 눌러도 이동해요">run · or click the floor</span></span>
+			<span class="touch" data-ui-ko="가고 싶은 곳의 바닥을 누르세요">Tap the floor to walk there</span>
 		</p>
 		<p class="zzz" data-zzz hidden aria-hidden="true"><span>z</span><span>z</span><span>Z</span></p>
 		<p class="toast" data-toast hidden role="status"></p>
 		<div class="dim" data-dim aria-hidden="true"></div>
-		<p class="loading" data-loading>Nixchan is coming in…</p>
-		<noscript><p class="loading">Nixchan's house needs JavaScript (and WebGL) to come in.</p></noscript>
+		<WorldLoading area="home" />
 	</body>
 </html>
 
 <script>
-	import { startRoom } from '../../lib/home/room';
-
-	const button = document.querySelector<HTMLButtonElement>('[data-clock]');
-	button?.addEventListener('click', () => {
-		const next = document.documentElement.dataset.time === 'night' ? 'day' : 'night';
-		document.documentElement.dataset.time = next;
-		try {
-			localStorage.setItem('time', next);
-		} catch {
-			// The choice just won't be remembered.
-		}
-		window.dispatchEvent(new Event('site-time'));
-		button.blur();
-	});
-
-	startRoom();
+	import { enterWorld } from '../../lib/island/arrival';
+	void enterWorld(() => import('../../lib/home/room').then(({ startRoom }) => startRoom()));
 </script>
 
 <style>
 	:global(html:has(body.home)), :global(body.home) { overflow: hidden; height: 100%; }
-	:global(body.home::before), :global(body.home::after) { display: none; }
 	:global(body.home) { background: var(--bg); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
 	.stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
@@ -87,7 +73,7 @@ const description = "Inside Nixchan's house on her island: her room, her bed, an
 		background: var(--surface); color: var(--ink); box-shadow: 0 2px 0 var(--edge);
 		font: 900 12px var(--sans); text-align: center;
 	}
-	.act-prompt, .keyhint, .toast, .loading {
+	.act-prompt, .keyhint, .toast {
 		position: fixed; z-index: 20; left: 50%; transform: translateX(-50%); margin: 0;
 		padding: 8px 14px; border-radius: 12px; pointer-events: none; white-space: nowrap;
 		background: color-mix(in srgb, var(--surface) 86%, transparent);
@@ -96,10 +82,9 @@ const description = "Inside Nixchan's house on her island: her room, her bed, an
 	}
 	.act-prompt { bottom: 64px; }
 	.act-prompt kbd { margin-right: 8px; }
-	.act-prompt[hidden], .toast[hidden], .loading[hidden], .zzz[hidden], .act[hidden] { display: none; }
+	.act-prompt[hidden], .toast[hidden], .zzz[hidden], .act[hidden] { display: none; }
 	.keyhint { bottom: 18px; color: var(--muted); font-size: 13px; }
 	.keyhint .touch { display: none; }
-	.loading { top: 50%; transform: translate(-50%, -50%); }
 	.toast { top: 84px; opacity: 0; }
 	.toast:global(.show) { animation: toast 3.2s ease forwards; }
 	@keyframes toast { 0% { opacity: 0; } 10%, 80% { opacity: 1; } 100% { opacity: 0; } }
@@ -130,10 +115,17 @@ const description = "Inside Nixchan's house on her island: her room, her bed, an
 	.dim:global(.out) { opacity: 1 !important; transition: opacity 0.5s; z-index: 60; background: #2a1f2e; }
 
 	@media (pointer: coarse) {
+		.bar .pill { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
 		.keyhint .keys { display: none; }
 		.keyhint .touch { display: inline; }
 		.act:not([hidden]) { display: block; }
 		.act-prompt kbd { display: none; }
+	}
+	@media (max-width: 460px) {
+		.bar { gap: 6px; }
+		.pill { padding: 8px 12px; }
+		.brand { font-size: 24px; }
+		.keyhint, .toast { white-space: normal; width: max-content; max-width: calc(100% - 36px); text-align: center; }
 	}
 	@media (max-width: 700px) { .badge { display: none; } }
 	@media (prefers-reduced-motion: reduce) { .zzz span { animation: none; opacity: 1; position: static; } }

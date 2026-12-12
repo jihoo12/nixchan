@@ -1,5 +1,5 @@
 // The menu over the island: her bag, the map, the fish book and help, a tab each (nixkit/menu.ts).
-// Help opens by itself the first time she arrives.
+// The first visit shows a brief movement hint. Full help is always on H or the ? button.
 import { createMenu as createTabs } from '../nixkit/menu';
 import { loadText, saveText } from './save';
 

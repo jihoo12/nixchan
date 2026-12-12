@@ -2,6 +2,7 @@
 // time), and the maps, uncovered as she goes and remembered between visits. The minimap follows her
 // about; the big map, in the menu, shows the whole sea with the names of the places she's found.
 import * as THREE from 'three';
+import { pick } from './lang';
 import type { Place } from './layout';
 import { loadJSON, loadText, saveJSON, saveText } from './save';
 import { skyTopAt, skyWaterAt } from './skyisle';
@@ -34,7 +35,7 @@ export function createExplore(ui: ExploreUi, places: Place[]) {
 		if (Array.isArray(saved)) for (const id of saved) if (places.some((p) => p.id === id)) discovered.add(id);
 	}
 	let bannerTimer = 0;
-	const announce = (name: string, note: string | null) => {
+	const announce = (name: string, note: string | null, duration = 3600) => {
 		if (!ui.banner || !ui.bannerName || !ui.bannerNote) return;
 		ui.bannerName.textContent = name;
 		ui.bannerNote.textContent = note ?? '';
@@ -43,13 +44,14 @@ export function createExplore(ui: ExploreUi, places: Place[]) {
 		void ui.banner.offsetWidth;
 		ui.banner.classList.add('show');
 		clearTimeout(bannerTimer);
-		bannerTimer = window.setTimeout(() => ui.banner?.classList.remove('show'), 3600);
+		bannerTimer = window.setTimeout(() => ui.banner?.classList.remove('show'), duration);
 	};
 	const updateCount = () => {
 		if (!ui.atlasCount) return;
 		const left = places.length - discovered.size;
-		ui.atlasCount.textContent =
-			left === 0 ? `You've been everywhere on the map. Go wherever you like!` : `${discovered.size} of ${places.length} places found. Some are out at sea.`;
+		ui.atlasCount.textContent = left === 0
+			? pick({ en: 'You’ve been everywhere on the map. Go wherever you like!', ko: '지도의 모든 장소를 찾았어요. 이제 어디든 가 보세요!' })
+			: pick({ en: `${discovered.size} of ${places.length} places found. Some are out at sea.`, ko: `장소 ${places.length}곳 중 ${discovered.size}곳을 찾았어요. 바다에도 나가 보세요.` });
 	};
 	updateCount();
 	let here: Place | null = null;
@@ -65,7 +67,7 @@ export function createExplore(ui: ExploreUi, places: Place[]) {
 				discovered.add(p.id);
 				saveJSON('places', [...discovered]);
 			}
-			announce(p.name, first ? 'New place found' : null);
+			announce(p.name, first ? pick({ en: 'New place found', ko: '새 장소 발견' }) : null);
 			updateCount();
 			break;
 		}

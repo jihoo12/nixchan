@@ -13,7 +13,11 @@ import { makeToon } from '../nixkit/look';
 import { createNixchan } from '../nixkit/nixchan';
 import { clamp, damp } from '../nixkit/util';
 import type { World } from '../nixkit/world';
+import { setTime } from '../clock';
+import { pick } from '../nixkit/lang';
+import { withOptions } from '../travel';
 import { to as inSite } from '../base';
+import { worldQuality } from '../island/quality';
 
 // The sizes in tools/home-room/build.py.
 const W = 9;
@@ -46,12 +50,11 @@ const RUN = 5.2;
 const MOVES = { walk: WALK, run: RUN, grip: Infinity, turn: 12, body: BODY, stride: { walk: WALK / 1.1, run: RUN } };
 const MOVE_KEYS = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', ' '];
 
-export function startRoom() {
+export async function startRoom() {
 	const canvas = document.querySelector<HTMLCanvasElement>('[data-room]');
-	if (!canvas) return;
+	if (!canvas) throw new Error('Missing scene canvas');
 	const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel);
 	const ui = {
-		loading: $('[data-loading]'),
 		prompt: $('[data-act-prompt]'),
 		promptText: $('[data-act-text]'),
 		act: $<HTMLButtonElement>('[data-act]'),
@@ -61,15 +64,14 @@ export function startRoom() {
 	};
 	// Drawn with three's WebGPURenderer, as the rest of Nixchan's world is (WebGL 2 without WebGPU, or
 	// with ?webgl), in Nixkit's engine: each thing below that happens every frame is a system in it.
+	const quality = worldQuality();
 	const engine = createEngine({
 		canvas,
-		renderer: (c) => new WebGPURenderer({ canvas: c, antialias: true, forceWebGL: new URLSearchParams(location.search).has('webgl') }),
+		maxPixelRatio: quality.maxPixelRatio,
+		renderer: (c) => new WebGPURenderer({ canvas: c, antialias: quality.antialias, forceWebGL: quality.forceWebGL }),
 		camera: { fov: 36, near: 0.1, far: 80 },
-		onFail: () => {
-			if (ui.loading) ui.loading.textContent = "This room needs WebGPU or WebGL 2, which this browser doesn't have on.";
-		},
 	});
-	if (!engine) return;
+	if (!engine || !(await engine.drawing)) return false;
 	const { scene, camera } = engine;
 	const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const toon = makeToon();
@@ -108,40 +110,25 @@ export function startRoom() {
 	};
 	scene.background = new THREE.Color();
 	applyTime(nightness);
-	const setTime = (next: 'day' | 'night') => {
-		document.documentElement.dataset.time = next;
-		try {
-			localStorage.setItem('time', next);
-		} catch {
-			// It just won't be remembered.
-		}
-		window.dispatchEvent(new Event('site-time'));
-	};
-
 	// ---------- the room ----------
 
 	const toonCache = new Map<string, THREE.MeshToonMaterial>();
-	new GLTFLoader().loadAsync(canvas.dataset.roomModel ?? '').then(
-		(gltf) => {
-			gltf.scene.traverse((o) => {
-				if (!(o instanceof THREE.Mesh)) return;
-				const placeholder = o.material as THREE.MeshStandardMaterial;
-				if (placeholder.name === 'Sky') o.material = skyMat;
-				else if (placeholder.name === 'Glow') o.material = glowMat;
-				else {
-					const color = `#${placeholder.color.getHexString()}`;
-					let mat = toonCache.get(color);
-					if (!mat) toonCache.set(color, (mat = toon({ color })));
-					o.material = mat;
-				}
-				o.castShadow = o.receiveShadow = true;
-			});
-			scene.add(gltf.scene);
-		},
-		() => {
-			if (ui.loading) ui.loading.textContent = "The room couldn't be set up just now. Try reloading?";
-		},
-	);
+	const room = new GLTFLoader().loadAsync(canvas.dataset.roomModel ?? '').then((gltf) => {
+		gltf.scene.traverse((o) => {
+			if (!(o instanceof THREE.Mesh)) return;
+			const placeholder = o.material as THREE.MeshStandardMaterial;
+			if (placeholder.name === 'Sky') o.material = skyMat;
+			else if (placeholder.name === 'Glow') o.material = glowMat;
+			else {
+				const color = `#${placeholder.color.getHexString()}`;
+				let mat = toonCache.get(color);
+				if (!mat) toonCache.set(color, (mat = toon({ color })));
+				o.material = mat;
+			}
+			o.castShadow = o.receiveShadow = true;
+		});
+		scene.add(gltf.scene);
+	});
 
 	// ---------- Nixchan ----------
 
@@ -218,20 +205,10 @@ export function startRoom() {
 				return null;
 			},
 		},
-		onModelFail: () => {
-			if (ui.loading) ui.loading.textContent = "Nixchan couldn't make it home just now. Try reloading?";
-		},
 	});
 	const { player, keys } = nix;
 	const { figure, pos } = player;
 	let ready = false;
-	nix.loaded.then(
-		() => {
-			ready = true;
-			ui.loading?.setAttribute('hidden', '');
-		},
-		() => {},
-	);
 
 	// ---------- moving about ----------
 
@@ -255,8 +232,8 @@ export function startRoom() {
 	const nearDoor = () => Math.hypot(pos.x - (DOOR.x + 0.8), pos.z - DOOR.z) < 1.1;
 	const offer = (): { label: string; go: () => void } | null => {
 		if (!ready || asleep || leaving) return null;
-		if (nearBed()) return { label: 'Go to sleep', go: lieDown };
-		if (nearDoor()) return { label: 'Go outside', go: leave };
+		if (nearBed()) return { label: pick({ en: 'Go to sleep', ko: '잠자기' }), go: lieDown };
+		if (nearDoor()) return { label: pick({ en: 'Go outside', ko: '밖으로' }), go: leave };
 		return null;
 	};
 	const act = () => offer()?.go();
@@ -319,7 +296,9 @@ export function startRoom() {
 		// Up and standing beside the bed, facing out into the room.
 		pos.set(clamp(pos.x, BED.x0 + 0.6, BED.x1 - 0.6), 0, BED.z1 + 0.55);
 		player.face(0);
-		if (slept) toast(night() ? 'Good evening! She slept the day away.' : 'Good morning! She slept the night through.');
+		if (slept) toast(night()
+			? pick({ en: 'Good evening! She slept the day away.', ko: '낮잠을 푹 자고 나니 저녁이에요.' })
+			: pick({ en: 'Good morning! She slept the night through.', ko: '잘 잤어요! 아침이 밝았어요.' }));
 	};
 
 	// ---------- going back out ----------
@@ -330,7 +309,7 @@ export function startRoom() {
 		leaving = true;
 		target = null;
 		ui.dim?.classList.add('out');
-		setTimeout(() => location.assign(inSite('/island/?from=home')), reduceMotion ? 0 : 550);
+		setTimeout(() => location.assign(withOptions(inSite('/island/?from=home'))), reduceMotion ? 0 : 550);
 	};
 	addEventListener('pageshow', (e) => {
 		if (!e.persisted) return;
@@ -434,11 +413,14 @@ export function startRoom() {
 			if (ui.promptText) ui.promptText.textContent = o?.label ?? '';
 			if (ui.act) {
 				ui.act.hidden = !o;
-				ui.act.textContent = o?.label.split(' ').slice(0, 2).join(' ') ?? '';
+				ui.act.textContent = o?.label ?? '';
 			}
 		},
 	});
 
-	void engine.start();
+	await Promise.all([room, nix.loaded]);
+	ready = true;
+	await engine.start();
 	if (import.meta.env.DEV) Object.assign(window, { room: { engine, nix, pos, get ready() { return ready; }, get target() { return target; }, get asleep() { return asleep; } } });
+	return true;
 }

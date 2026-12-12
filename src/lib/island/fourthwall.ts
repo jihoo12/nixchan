@@ -1,7 +1,7 @@
 // Nixchan breaking the fourth wall, after talking with Parmen on the islet (tortoise.ts). She turns
 // round to face whoever's watching, says hello, and knocks on the inside of the screen three times;
 // each knock cracks it further, from where her knuckles meet the glass. Then it shatters: the shards
-// (pieces of the very last frame) fall away, there's sky behind, and she's out on /experimental,
+// (pieces of the very last frame) fall away, there's sky behind, and she’s back in the 3D studio,
 // where the page fades in from that same sky.
 //
 // The cracks and the shards are cut along the same lines: rays out from the knock, crossed by rings

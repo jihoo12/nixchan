@@ -8,6 +8,8 @@
 // walk round its walls and onto its porch. E at the front door takes her inside: that's a page of its
 // own (/home, lib/home/room.ts), which brings her back out here (?from=home) when she leaves.
 import * as THREE from 'three';
+import { lang, pick } from './lang';
+import { place } from './places';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { blendOverlay, color, reflector } from 'three/tsl';
@@ -22,6 +24,7 @@ import { loadText, saveText } from './save';
 import { terrainAt } from './terrain';
 import { damp } from '../nixkit/util';
 import { to as inSite } from '../base';
+import { withOptions } from '../travel';
 
 // The sizes in tools/island-house/build.py.
 const FLOOR_TOP = 0.3;
@@ -85,7 +88,7 @@ export function createHouse(ctx: HouseContext) {
 	})();
 	const floorY = base + FLOOR_TOP;
 	const middle = world(0, (BACK + PORCH) / 2);
-	ctx.places.push({ id: 'house', name: "Nixchan's House", x: middle.x, z: middle.z, r: 7, clear: 0 });
+	ctx.places.push({ ...place('house', lang), x: middle.x, z: middle.z, r: 7, clear: 0 });
 
 	// What she walks round and on: the house itself (shut), the porch's floor, its posts and rails,
 	// the steps up, the wardrobe and the mirror.
@@ -261,7 +264,7 @@ export function createHouse(ctx: HouseContext) {
 		fade.style.cssText = 'position:fixed;inset:0;z-index:60;background:#2a1f2e;opacity:0;transition:opacity .5s;pointer-events:none';
 		document.body.append(fade);
 		requestAnimationFrame(() => (fade.style.opacity = '1'));
-		setTimeout(() => location.assign(inSite('/home/')), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 550);
+		setTimeout(() => location.assign(withOptions(inSite('/home/'))), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 550);
 	};
 	// Back here with the browser's back button, the page comes back faded out: clear it.
 	addEventListener('pageshow', (e) => {
@@ -317,8 +320,8 @@ export function createHouse(ctx: HouseContext) {
 			// The mirror and the door are close together: whichever she's nearer.
 			const toMirror = Math.hypot(ctx.pos.x - stand.x, ctx.pos.z - stand.z);
 			const toDoor = Math.hypot(ctx.pos.x - doorStep.x, ctx.pos.z - doorStep.z);
-			if (toMirror < 1.1 && toMirror <= toDoor) return { label: 'Change clothes', go: open };
-			if (toDoor < 1.0) return { label: 'Go inside', go: enter };
+			if (toMirror < 1.1 && toMirror <= toDoor) return { label: pick({ en: 'Change clothes', ko: '옷 갈아입기' }), go: open };
+			if (toDoor < 1.0) return { label: pick({ en: 'Go inside', ko: '집에 들어가기' }), go: enter };
 			return null;
 		},
 		/** Where she comes back out of the door, and the way she faces then. */

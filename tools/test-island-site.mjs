@@ -1,6 +1,6 @@
 // Run after npm run build. Exercise the generated static Pages entry points, not a 3D browser.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { test } from 'node:test';
 
@@ -12,54 +12,128 @@ const html = (path) => readFileSync(new URL(`${path}index.html`, dist), 'utf8');
 const games = readdirSync(new URL('../src/games/', import.meta.url), { withFileTypes: true })
 	.filter((entry) => entry.isDirectory() && !entry.name.startsWith('_')).map(({ name }) => name);
 
-function entry(path, search = '', { blockedStorage = false } = {}) {
+const studio = `${origin}${base}/`;
+const korean = studio + 'ko/';
+const worlds = ['', 'ko/', 'island/', 'home/', 'monochrome/'];
+
+// Run just the generated inline navigation scripts, without a DOM or a graphics context.
+function visit(path, query = '', { blockedStorage = false, saved } = {}) {
 	const source = html(path);
-	assert.doesNotMatch(source, /<canvas|type="module"|src="[^"]*\.js/);
-	const script = source.match(/<script>([\s\S]*?)<\/script>/)?.[1];
-	assert.ok(script, path);
+	const root = { lang: source.match(/<html lang="(\w+)"/)[1], dataset: {}, classList: new Set(['no-3d']) };
+	root.classList.remove = root.classList.delete;
+	const url = new URL(path + query, studio);
 	let destination;
-	const stored = new Map();
-	runInNewContext(script, {
-		URL,
-		URLSearchParams,
-		location: { origin, search, replace: (url) => { destination = url.href; } },
-		localStorage: { setItem: (key, value) => {
+	const storage = new Map(Object.entries(saved ?? {}));
+	const context = {
+		URL, URLSearchParams,
+		document: { documentElement: root },
+		location: { origin, href: url.href, search: url.search, replace: (next) => { destination = next.href; } },
+		get localStorage() {
 			if (blockedStorage) throw Error('storage disabled');
-			stored.set(key, value);
-		} },
-	});
-	assert.match(source, /http-equiv="refresh" content="0;url=\/nixchan\/island\//);
-	return { destination, lang: stored.get('lang') };
+			return { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) };
+		},
+	};
+	for (const [, script] of source.matchAll(/<script>([\s\S]*?)<\/script>/g)) runInNewContext(script, context);
+	return { destination, lang: storage.get('lang'), time: root.dataset.time };
 }
 
-test('the main and Korean entry URLs lead to the canonical Island and preserve known options', () => {
-	assert.deepEqual(entry(''), { destination: island, lang: undefined });
-	assert.deepEqual(entry('ko/'), { destination: `${island}?lang=ko`, lang: 'ko' });
-	assert.deepEqual(entry('ko/', '', { blockedStorage: true }), { destination: `${island}?lang=ko`, lang: undefined });
-	assert.deepEqual(entry('ko/', '?lang=en'), { destination: `${island}?lang=en`, lang: undefined });
-	assert.equal(entry('', '?from=gallery&lang=ko&webgl&nix-hour=20').destination, `${island}?lang=ko&webgl=&nix-hour=20`);
-	assert.equal(entry('', '?lang=not-a-locale&quality=invalid&next=https://example.org').destination, island);
-	assert.equal(entry('', '?quality=low').destination, island + '?quality=low');
+function entry(path, search = '', options = {}) {
+	const source = html(path);
+	assert.doesNotMatch(source, /<canvas|type="module"|src="[^"]*\.js/);
+	assert.match(source, /name="robots" content="noindex"/);
+	const fallback = source.match(/http-equiv="refresh" content="0;url=([^"]+)"/)?.[1];
+	assert.ok(fallback, path);
+	assert.ok(source.includes(`href="${fallback}"`), path);
+	assert.equal(visit(path).destination, origin + fallback, path);
+	return visit(path, search, options).destination;
+}
+
+test('both languages open the 3D studio, with matching sections, fallback content and a direct Island link', () => {
+	for (const [path, lang] of [['', 'en'], ['ko/', 'ko']]) {
+		const source = html(path);
+		assert.ok(source.includes(`<html lang="${lang}"`));
+		assert.ok(source.includes(`rel="canonical" href="${studio}${path}"`));
+		assert.ok(source.includes(`hreflang="en" href="${studio}"`));
+		assert.ok(source.includes(`hreflang="ko" href="${korean}"`));
+		assert.doesNotMatch(source, /noindex|http-equiv="refresh"/);
+		assert.equal(visit(path).destination, undefined);
+		const sections = [...source.matchAll(/<section[^>]* id="([^"]+)"[^>]* data-stop/g)].map((m) => m[1]);
+		const steps = [...source.matchAll(/href="#([^"]+)" data-waypoint/g)].map((m) => m[1]);
+		assert.deepEqual(sections, ['start', 'studio', 'projects', 'journal', 'comics', 'nixchan']);
+		assert.deepEqual(steps, sections);
+		const data = JSON.parse(source.match(/<script[^>]*data-scene[^>]*>([^<]*)<\/script>/)[1]);
+		assert.equal(data.island, `${base}/island/?lang=${lang}`);
+		assert.equal(source.split(`href="${data.island}" data-island`).length - 1, 2);
+		for (const key of ['projects', 'posts', 'comics']) {
+			assert.ok(data[key].length);
+			assert.ok(source.includes(`href="${data[key][0].href}"`));
+		}
+		for (const asset of [data.art.thinking, data.art.portal, ...Object.values(data.art.nix), ...data.comics.map((c) => c.image)]) {
+			assert.ok(asset.startsWith(base + '/_astro/'), asset);
+			assert.ok(existsSync(new URL(asset.slice(base.length + 1), dist)), asset);
+		}
+	}
+});
+
+test('locale overrides keep the station and graphics options and work with blocked storage', () => {
+	assert.equal(visit('ko/').lang, 'ko');
+	assert.equal(visit('ko/', '?lang=en').lang, undefined);
+	assert.equal(visit('', '?lang=ko&webgl&quality=low#journal', { blockedStorage: true }).destination,
+		korean + '?lang=ko&webgl&quality=low#journal');
+	assert.equal(visit('ko/', '?lang=en#nixchan').destination, studio + '?lang=en#nixchan');
+	assert.equal(visit('ko/', '?lang=ko', { blockedStorage: true }).destination, undefined);
+	assert.equal(visit('', '?nix-hour=20', { saved: { time: 'day' } }).time, 'night');
+	assert.equal(visit('ko/', '?nix-hour=11', { blockedStorage: true }).time, 'day');
+});
+
+test('old profile and 3D bookmarks lead to their place on the path', () => {
+	assert.equal(entry('about/'), studio + '#nixchan');
+	assert.equal(entry('ko/about/'), korean + '#nixchan');
+	assert.equal(entry('ko/about/', '?lang=en&webgl'), studio + '?lang=en&webgl=#nixchan');
+	assert.equal(entry('experimental/', '', { saved: { lang: 'ko' } }), korean);
+	assert.equal(entry('experimental/', '', { blockedStorage: true }), studio);
+	assert.equal(entry('experimental/', '?from=island&lang=ko&webgl&nix-hour=20&quality=low'),
+		korean + '?from=island&lang=ko&webgl=&nix-hour=20&quality=low');
 });
 
 test('legacy standalone routes and the Gallery have redirects only', () => {
 	assert.ok(games.length > 0);
 	for (const path of ['gallery/', 'skills/', ...games.map((id) => `play/${id}/`)]) {
-		assert.equal(entry(path, '?lang=ko').destination, `${island}?lang=ko`, path);
+		assert.equal(entry(path), island, path);
+		assert.equal(entry(path, '?lang=ko'), `${island}?lang=ko`, path);
 	}
+	assert.equal(entry('gallery/', '?from=gallery&lang=ko&webgl&nix-hour=20'), island + '?lang=ko&webgl=&nix-hour=20');
+	assert.equal(entry('skills/', '?lang=other&quality=invalid&next=https://example.org'), island);
+	assert.equal(entry('skills/', '?quality=low'), island + '?quality=low');
 });
 
-test('the Island, linked areas and translated profile remain; retired pages are not advertised', () => {
-	for (const path of ['island/', 'home/', 'monochrome/', 'experimental/']) assert.match(html(path), /<canvas/);
-	for (const path of ['island/', 'about/', 'ko/about/']) assert.doesNotMatch(html(path), /href="\/nixchan\/(?:gallery|play|skills)\//);
-	assert.match(html('about/'), /href="\/nixchan\/island\/\?lang=en"/);
-	assert.match(html('ko/about/'), /href="\/nixchan\/island\/\?lang=ko"/);
+test('only the studio and the Island are advertised; the two rooms remain reachable', () => {
+	for (const path of worlds) {
+		const source = html(path);
+		assert.match(source, /<canvas/);
+		assert.doesNotMatch(source, /href="\/nixchan\/(?:about|ko\/about|experimental|gallery|play|skills)\//);
+		assert.doesNotMatch(source, /(?:href|src)="\/(?:island|home|monochrome|_astro)\//);
+		for (const [, link] of source.matchAll(/(?:href|src)="(\/nixchan\/[^"]*)"/g)) {
+			const file = new URL(link, origin).pathname.slice(base.length + 1);
+			assert.ok(existsSync(new URL(!file || file.endsWith('/') ? file + 'index.html' : file, dist)), path + ' → ' + link);
+		}
+	}
+	for (const path of ['island/', 'home/', 'monochrome/']) {
+		assert.match(html(path), /data-loading-note/);
+		assert.match(html(path), /data-retry/);
+	}
+	assert.match(html('island/'), /data-studio-home href="\/nixchan\/"/);
+	for (const path of ['home/', 'monochrome/']) {
+		assert.match(html(path), /name="robots" content="noindex"/);
+		const back = path === 'home/' ? 'home' : 'rift';
+		assert.ok(html(path).includes(`data-return href="/nixchan/island/?from=${back}"`));
+	}
 	const sitemap = readFileSync(new URL('sitemap-0.xml', dist), 'utf8');
-	assert.match(sitemap, /<loc>https:\/\/jihoo12\.github\.io\/nixchan\/island\/<\/loc>/);
-	assert.doesNotMatch(sitemap, /\/nixchan\/(?:gallery|play|skills)\//);
+	assert.deepEqual([...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]).sort(), [studio, island, korean].sort());
 	const assets = readdirSync(new URL('_astro/', dist));
 	assert.ok(assets.some((file) => /^nixchan-3d\..*\.glb$/.test(file)));
 	assert.ok(assets.every((file) => !/\.vrm$/.test(file)), 'no standalone games’ VRM assets should ship');
+	assert.ok(!readdirSync(dist).some((file) => file.startsWith('trailer')));
 });
 
 test('the built island has one keyboard and touch building palette for every construction item', () => {

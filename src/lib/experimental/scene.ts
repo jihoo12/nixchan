@@ -1,23 +1,20 @@
-// The experimental 3D homepage: a winding path that leads into the screen as the page scrolls.
+// Jihoo's 3D homepage: a winding path that leads into the screen as the page scrolls.
 // Each stop is a little station by the side of the path, a freestanding wall with things standing on
 // planks or hanging from strings like the 2D site. Stations further down the path fade into the haze.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { WebGPURenderer } from 'three/webgpu';
+import { controlKey } from '../nixkit/controls';
 import { createEngine } from '../nixkit/engine';
 import { nodeLook } from '../nixkit/figure-nodes';
 import { buildNixFigure, type NixClip, type NixJump } from './nix-figure';
 import { buildPortal, PORTAL_FEET, PORTAL_HALF_WIDTH, PORTAL_RADIUS } from './portal';
 import { loadText, saveText } from '../island/save';
 import { playPrologue, resetPrologue } from './prologue';
-import { to as inSite } from '../base';
-
-interface SceneData {
-	projects: { title: string; tagline: string; language: string; commits: number; href: string }[];
-	posts: { title: string; description: string; date: string; href: string }[];
-	comics: { title: string; href: string; image: string }[];
-	art: { thinking: string; nap: string; nix: { body: string; legL: string; legR: string; blink: string; model: string }; portal: string };
-}
+import { worldQuality } from '../island/quality';
+import { islandMiniature } from './miniature';
+import { frameStation } from './framing';
+import type { StudioData } from './feed';
 
 /** Where the camera looks at each stop, and how much of the station it needs to fit. */
 interface Stop {
@@ -153,29 +150,17 @@ class Spring {
 
 // ---------- the scene ----------
 
-export async function start() {
-	const canvas = document.querySelector<HTMLCanvasElement>('[data-stage]');
-	const dataNode = document.querySelector('[data-scene]');
-	if (!canvas || !dataNode) return;
-	const data: SceneData = JSON.parse(dataNode.textContent || '{}');
-
-	// Drawn with three's WebGPURenderer, as the rest of Nixchan's world is (WebGL 2 without WebGPU, or
-	// with ?webgl), in Nixkit's engine. (Without either, the page is its 2D self: the engine marks it
-	// no-3d.)
+export async function start(data: StudioData, progress: () => number) {
+	const canvas = document.querySelector<HTMLCanvasElement>('[data-stage]')!;
+	const ko = document.documentElement.lang === 'ko';
+	const quality = worldQuality();
 	const engine = createEngine({
 		canvas,
-		renderer: (c) => new WebGPURenderer({ canvas: c, antialias: true, forceWebGL: new URLSearchParams(location.search).has('webgl') }),
+		renderer: (c) => new WebGPURenderer({ canvas: c, antialias: quality.antialias, forceWebGL: quality.forceWebGL }),
 		camera: { fov: 38, near: 0.1, far: 200 },
-		maxPixelRatio: 2,
+		maxPixelRatio: quality.maxPixelRatio,
 	});
-	if (!engine) return;
-	document.documentElement.classList.add('has-3d');
-
-	// Canvas text needs the site's fonts, but never wait on them for long.
-	await Promise.race([
-		Promise.all(['400 200px "Bagel Fat One"', '900 40px Nunito', '800 40px Nunito', '600 40px Nunito'].map((f) => document.fonts.load(f))),
-		new Promise((r) => setTimeout(r, 2500)),
-	]).catch(() => {});
+	if (!engine || !(await engine.drawing)) throw new Error('WebGPU and WebGL 2 are unavailable.');
 
 	const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const { scene, camera } = engine;
@@ -192,7 +177,8 @@ export async function start() {
 	const ambient = new THREE.AmbientLight('#ffffff', 1.4);
 	const sun = new THREE.DirectionalLight('#ffffff', 1.6);
 	sun.castShadow = true;
-	sun.shadow.mapSize.set(2048, 2048);
+	const shadowSize = quality.antialias ? 2048 : 1024;
+	sun.shadow.mapSize.set(shadowSize, shadowSize);
 	sun.shadow.camera.left = -16;
 	sun.shadow.camera.right = 16;
 	sun.shadow.camera.top = 12;
@@ -342,7 +328,7 @@ export async function start() {
 			});
 			pickables.push({
 				object: letter,
-				label: isDot ? 'Switch day and night' : '',
+				label: isDot ? (ko ? '낮과 밤 바꾸기' : 'Switch day and night') : '',
 				onHover: () => {
 					bounce.velocity += 3.2;
 				},
@@ -380,7 +366,7 @@ export async function start() {
 		tickers.push((dt) => {
 			frame.rotation.z = 0.028 + wobble.step(dt);
 		});
-		pickables.push({ object: frame, label: 'Get to know me', href: '/about/', onHover: () => (wobble.velocity += 0.25) });
+		pickables.push({ object: frame, label: ko ? '지후 소개' : 'About me', href: data.about, onHover: () => (wobble.velocity += 0.25) });
 
 		// The frame's top edge is too thin for the 3D figure, so she gets a little shelf above it.
 		const shelfY = 1.6 + size / 2 + 0.4;
@@ -399,9 +385,7 @@ export async function start() {
 	{
 		station();
 		const cx = 0;
-		const projects = data.projects.length
-			? [...data.projects].sort((a, b) => a.commits - b.commits)
-			: [{ title: 'Projects', tagline: 'Everything I am building lives on the projects page.', language: '', commits: 0, href: '/projects/' }];
+		const projects = [...data.projects].sort((a, b) => a.commits - b.commits);
 		const roots = projects.map((p) => Math.sqrt(p.commits));
 		const low = Math.min(...roots);
 		const span = Math.max(...roots) - low;
@@ -441,7 +425,7 @@ export async function start() {
 					ctx.font = `800 30px ${SANS}`;
 					const left = p.language ? pad + 32 + ctx.measureText(p.language).width + 22 : pad;
 					ctx.font = `800 26px ${SANS}`;
-					const label = `${p.commits} commits · 30d`;
+					const label = ko ? `30일간 커밋 ${p.commits}개` : `${p.commits} commits · 30d`;
 					const lw = ctx.measureText(label).width + 28;
 					ctx.fillStyle = css('--accent-soft');
 					roundRect(ctx, left, y - 34, lw, 46, 23);
@@ -453,14 +437,14 @@ export async function start() {
 				ctx.fillStyle = css('--ink');
 				ctx.font = `400 62px ${DISPLAY}`;
 				for (const line of wrap(ctx, p.title, cw - pad * 2, 2)) {
-					ctx.fillText(line, pad, y);
+					ctx.fillText(line, pad, y, cw - pad * 2);
 					y += 70;
 				}
 				y += 6;
 				ctx.fillStyle = css('--muted');
 				ctx.font = `600 31px ${SANS}`;
 				for (const line of wrap(ctx, p.tagline, cw - pad * 2, 6)) {
-					ctx.fillText(line, pad, y);
+					ctx.fillText(line, pad, y, cw - pad * 2);
 					y += 42;
 				}
 			});
@@ -480,10 +464,16 @@ export async function start() {
 				lift = damp(lift, hovered > 0 ? 0.28 : 0, 10, dt);
 				tower.position.y = groundY + lift;
 			});
-			pickables.push({ object: tower, label: `${p.title} on GitHub ↗`, href: p.href, external: p.href.startsWith('http'), onHover: () => (hovered = 0.12) });
+			pickables.push({ object: tower, label: `${p.title} · GitHub ↗`, href: p.href, external: true, onHover: () => (hovered = 0.12) });
 		});
 
-		stops.push({ center: new THREE.Vector3(cx, groundY + (BASE_H + MAX_RISE) / 2, WALL_Z + 1), width: rowW + 1, height: BASE_H + MAX_RISE + 1.5, perch, swing: -3 });
+		// Include her hat above the tallest tower. Equal counts (including one local project)
+		// produce a much shorter row.
+		const tallest = perch.y - groundY;
+		stops.push({
+			center: new THREE.Vector3(cx, groundY + tallest / 2 + 1, WALL_Z + 1),
+			width: rowW + 1.5, height: tallest + 3.5, perch, swing: -3,
+		});
 	}
 
 	// ---------- stop 3: notes hung from a plank ----------
@@ -495,7 +485,7 @@ export async function start() {
 		const GAP = 0.6;
 		const plankY = 4.4;
 		const drops = [0.55, 1.6, 0.95];
-		const posts = data.posts.length ? data.posts : [{ title: 'The journal', description: 'Notes from building things.', date: '', href: '/blog/' }];
+		const posts = data.posts;
 		const rowW = posts.length * SW + (posts.length - 1) * GAP;
 		plank(rowW + 1.4, 1.2, cx, plankY + 0.36, 0.36);
 		posts.forEach((post, i) => {
@@ -518,14 +508,14 @@ export async function start() {
 				ctx.fillStyle = css('--ink');
 				ctx.font = `900 44px ${SANS}`;
 				for (const line of wrap(ctx, post.title, cw - pad * 2, 3)) {
-					ctx.fillText(line, pad, y);
+					ctx.fillText(line, pad, y, cw - pad * 2);
 					y += 52;
 				}
 				y += 14;
 				ctx.fillStyle = css('--muted');
 				ctx.font = `600 29px ${SANS}`;
 				for (const line of wrap(ctx, post.description, cw - pad * 2, 7)) {
-					ctx.fillText(line, pad, y);
+					ctx.fillText(line, pad, y, cw - pad * 2);
 					y += 41;
 				}
 			});
@@ -557,7 +547,11 @@ export async function start() {
 			});
 		});
 
-		stops.push({ center: new THREE.Vector3(cx, plankY - 3, WALL_Z + 1), width: rowW + 1, height: 9, perch: new THREE.Vector3(cx + rowW / 2 - 0.5, plankY + 0.36, WALL_Z + 1.25), swing: 3 });
+		stops.push({
+			center: new THREE.Vector3(cx, plankY - 1.85, WALL_Z + 1),
+			width: rowW + 1.4, height: 9.6,
+			perch: new THREE.Vector3(cx + rowW / 2 - 0.5, plankY + 0.36, WALL_Z + 1.25), swing: 3,
+		});
 	}
 
 	// ---------- stop 4: comics on nails ----------
@@ -567,7 +561,7 @@ export async function start() {
 		const S = 3.6;
 		const GAP = 0.9;
 		const nailY = 4.3;
-		const comics = data.comics.length ? data.comics : [{ title: 'Comics', href: '/comics/', image: data.art.thinking }];
+		const comics = data.comics;
 		const rowW = comics.length * S + (comics.length - 1) * GAP;
 		const tilts = [-0.035, 0.025, -0.015];
 		const hangs = [1.1, 0.7, 1.4];
@@ -605,24 +599,25 @@ export async function start() {
 		stops.push({ center: new THREE.Vector3(cx, 0.6, WALL_Z + 1), width: Math.max(rowW, 4) + 1, height: 9, perch: new THREE.Vector3(cx - 0.4, shelfY, WALL_Z + 1.15), swing: -2.5 });
 	}
 
-	// ---------- stop 5: the end, by the floor ----------
+	// ---------- stop 5: her island in miniature, just before the real gate ----------
 	{
 		station();
-		const cx = 0;
-		const size = 3.4;
-		const frame = new THREE.Group();
-		const border = new THREE.Mesh(new RoundedBoxGeometry(size, size, 0.12, 2, 0.04), paperWhite);
-		border.castShadow = true;
-		const picture = new THREE.Mesh(new THREE.PlaneGeometry(size - 0.36, size - 0.36), new THREE.MeshLambertMaterial({ map: loadTexture(loader, data.art.nap) }));
-		picture.position.z = 0.065;
-		frame.add(border, picture);
-		frame.position.set(cx - 1.6, 1.4, WALL_Z + 0.08);
-		frame.rotation.z = -0.04;
-		into.add(frame);
-		const shelfY = -1.2;
-		plank(7, 1.1, cx + 0.4, shelfY, 0.36);
-		pickables.push({ object: frame, label: 'Back to the 2D site', href: '/' });
-		stops.push({ center: new THREE.Vector3(cx, -0.6, WALL_Z + 1), width: 8, height: 8.5, perch: new THREE.Vector3(cx + 2.2, shelfY, WALL_Z + 1.15), swing: 2 });
+		const shelfY = -1.35;
+		plank(8.4, 5.5, 0, shelfY);
+		const island = islandMiniature();
+		island.group.position.set(-1, shelfY, WALL_Z + 2.65);
+		into.add(island.group);
+		themed.push(() => island.theme(document.documentElement.dataset.time === 'night'));
+		tickers.push((_dt, time) => island.tick(reduceMotion ? 0 : time));
+		pickables.push({
+			object: island.model,
+			label: ko ? '닉스쨩의 섬으로 가기' : 'Play Nixchan’s Island',
+			get href() { return data.island; },
+		});
+		stops.push({
+			center: new THREE.Vector3(0, .6, WALL_Z + 2.65), width: 9, height: 8,
+			perch: new THREE.Vector3(2.55, shelfY, WALL_Z + 5.55), swing: 2,
+		});
 	}
 
 	// ---------- the path, and the stations along it ----------
@@ -924,8 +919,8 @@ export async function start() {
 				applyMode();
 			},
 			() => {
-			modelFailed = true;
-			if (solid) setSolid(false);
+				modelFailed = true;
+				if (solid) setSolid(false);
 				if (nixMode) nixMode.hidden = true;
 			},
 		);
@@ -947,7 +942,9 @@ export async function start() {
 		applyMode();
 
 		const from = new THREE.Vector3();
-		const to = perchOf(0).clone();
+		let scroll = progress();
+		let stop = Math.round(scroll);
+		const to = perchOf(stop).clone();
 		// In 3D she gets about on foot: down from her perch, along the path, up onto the next one.
 		// The flat sprite can't walk, so it leaps straight from perch to perch.
 		const walks = () => solid && loaded && !reduceMotion;
@@ -957,17 +954,19 @@ export async function start() {
 			// Wherever she was on the path, she starts over sitting on the perch in view.
 			onPath = false;
 			free = false;
-			stop = Math.round(scroll);
+			stop = s = Math.round(progress());
+			jump = 1;
+			landing = 'perch';
+			trick = null;
+			root.rotation.z = 0;
 			to.copy(perchOf(stop));
-			if (jump === 1) root.position.copy(to);
-			hop = 1;
+			root.position.copy(to);
+			hop = reduceMotion ? 0 : 1;
 			squashSpring.velocity -= 5;
 		}
 		root.position.copy(to);
-		let stop = 0;
-		let scroll = 0;
 		let onPath = false;
-		let s = 0; // where she is along the path, counted in stops
+		let s = stop; // where she is along the path, counted in stops
 		let jump = 1; // 0 → 1 while airborne
 		let jumpTime = 1;
 		let arc = 0;
@@ -1096,6 +1095,7 @@ export async function start() {
 				roam = on;
 				if (on) {
 					// Out on the path she just carries on from where she is.
+					if (jump < 1 && landing === 'path') landing = 'free';
 					if (onPath) {
 						onPath = false;
 						free = true;
@@ -1103,9 +1103,9 @@ export async function start() {
 				} else {
 					steer.set(0, 0, 0);
 					vel.set(0, 0, 0);
-					if (free) {
+					if (free || (jump < 1 && landing === 'free')) {
 						const k = stationNear(root.position, Infinity);
-						stop = k;
+						stop = s = k;
 						leap(perchOf(k), 'perch');
 						free = false;
 					}
@@ -1141,6 +1141,18 @@ export async function start() {
 				scroll = p;
 				if (roam) return;
 				const want = Math.round(p);
+				// A long shortcut should not leave her running through several off-screen stations.
+				if (reduceMotion || Math.abs(p - (onPath ? s : stop)) > 1.45) {
+					stop = want;
+					s = stop;
+					jump = 1;
+					hop = 0;
+					root.rotation.z = 0;
+					onPath = free = false;
+					to.copy(perchOf(stop));
+					root.position.copy(to);
+					return;
+				}
 				if (jump < 1) return;
 				if (walks()) {
 					// Off her perch and down to the path as soon as the page starts moving on.
@@ -1250,11 +1262,12 @@ export async function start() {
 			},
 		};
 	})();
-	pickables.push({ object: nix.squash, label: 'Nixchan', onClick: () => nix.poke(), onHover: () => {} });
+	pickables.push({ object: nix.squash, label: ko ? '닉스쨩' : 'Nixchan', onClick: () => nix.poke(), onHover: () => {} });
 
 	if (nixMode) {
 		const label = () => {
-			nixMode.textContent = nix.solid ? 'Nixchan: 3D' : 'Nixchan: 2D';
+			nixMode.querySelector('[data-mode-label]')!.textContent = nix.solid ? '3D' : '2D';
+			nixMode.title = ko ? '닉스쨩 모습 바꾸기' : 'Switch between 2D and 3D Nixchan';
 			nixMode.setAttribute('aria-pressed', String(nix.solid));
 		};
 		label();
@@ -1295,12 +1308,15 @@ export async function start() {
 	const roamLabel = () => {
 		if (!roamButton) return;
 		roamButton.hidden = !roamable();
-		roamButton.textContent = roam ? 'Walk: WASD' : 'Walk: scroll';
+		const label = roam ? (ko ? '산책길로' : 'Scroll tour') : (ko ? '직접 걷기' : 'Free walk');
+		roamButton.querySelector('[data-roam-label]')!.textContent = label;
+		roamButton.setAttribute('aria-label', label);
+		roamButton.title = roam ? label + ' (Esc)' : label + ' (WASD)';
 		roamButton.setAttribute('aria-pressed', String(roam));
 	};
 	function setRoam(on: boolean, remember = true) {
 		on = on && roamable();
-		if (on === roam) return;
+		if (leaving >= 0 || on === roam) return;
 		// Where she is, asked before she stops being steered, while she still knows.
 		const wasNear = nix.near;
 		roam = on;
@@ -1318,6 +1334,7 @@ export async function start() {
 			// scroll tour gets a chance to send her somewhere else.
 			const k = wasNear >= 0 ? wasNear : nix.stop;
 			sections[k]?.scrollIntoView({ block: 'center', behavior: 'instant' });
+			resize();
 		}
 		roamLabel();
 		if (remember) {
@@ -1328,17 +1345,23 @@ export async function start() {
 			}
 		}
 	}
-	roamButton?.addEventListener('click', () => setRoam(!roam));
+	roamButton?.addEventListener('click', () => {
+		setRoam(!roam);
+		roamButton.blur();
+	});
+	document.querySelector('a[href="#start"]')?.addEventListener('click', () => setRoam(false));
+	addEventListener('hashchange', () => {
+		if (roam) setRoam(false);
+	});
 	nix.ready.then(
 		() => {
-			let wanted = true;
-			try {
-				wanted = localStorage.getItem('nix-roam') !== 'off';
-			} catch {
-				// Walk about by default.
-			}
 			roamLabel();
-			if (wanted) setRoam(true, false);
+			// A linked stop or a visitor already scrolling takes priority over a remembered walk.
+			try {
+				if (!location.hash && scrollY === 0 && localStorage.getItem('nix-roam') === 'on') setRoam(true, false);
+			} catch {
+				// The scroll tour is the default.
+			}
 		},
 		() => {},
 	);
@@ -1348,8 +1371,9 @@ export async function start() {
 		if (!roam || leaving >= 0 || e.ctrlKey || e.metaKey || e.altKey) return;
 		const target = e.target instanceof Element ? e.target : null;
 		if (target?.closest('input, textarea, select, [contenteditable]')) return;
-		const key = e.key.toLowerCase();
-		if (MOVE_KEYS.includes(key)) {
+		const key = controlKey(e);
+		if (key === 'escape') setRoam(false);
+		else if (MOVE_KEYS.includes(key)) {
 			keys.add(key);
 			if (key.startsWith('arrow')) e.preventDefault();
 		} else if (key === ' ') {
@@ -1362,7 +1386,7 @@ export async function start() {
 			else nix.act();
 		}
 	});
-	addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+	addEventListener('keyup', (e) => keys.delete(controlKey(e)));
 	addEventListener('blur', () => keys.clear());
 	canvas.addEventListener('pointermove', (e) => {
 		if (!roam || !(e.buttons & 1)) return;
@@ -1372,7 +1396,7 @@ export async function start() {
 	addEventListener(
 		'wheel',
 		(e) => {
-			if (!roam) return;
+			if (!roam || e.ctrlKey || (e.target instanceof Element && e.target.closest('.card'))) return;
 			e.preventDefault();
 			orbitDistance = THREE.MathUtils.clamp(orbitDistance * Math.exp(e.deltaY * 0.0012), 4.5, 22);
 		},
@@ -1380,7 +1404,6 @@ export async function start() {
 	);
 
 	// ---------- through the gate ----------
-	const ISLAND = inSite('/island/');
 	const warp = document.querySelector<HTMLElement>('[data-warp]');
 	/** Counts up from 0 to 1 while she goes through the gate, and the page fades into the sky; -1 before. */
 	let leaving = -1;
@@ -1392,7 +1415,11 @@ export async function start() {
 	let gateZWas = 0;
 	const gateAim = new THREE.Vector3();
 	/** Once the page is all sky: the prologue, then the island. */
-	const arrive = () => playPrologue(ISLAND).then(() => location.assign(ISLAND));
+	const arrive = () => {
+		if (leaving < 0 || leaving === 2) return;
+		leaving = 2;
+		void playPrologue(data.island).then(() => location.assign(data.island));
+	};
 	const byGate = () => Math.hypot(nix.root.position.x - portalAt.x, nix.root.position.z - portalAt.z) < PORTAL_RADIUS + 3.5;
 	/** Fade the page into the sky and go to the island. Walking about, she carries on through the gate `way`. */
 	const leave = (way = 1) => {
@@ -1404,6 +1431,14 @@ export async function start() {
 		warp?.classList.add('on');
 		if (!roam || reduceMotion) setTimeout(arrive, reduceMotion ? 0 : 900);
 	};
+	const story = document.querySelector<HTMLButtonElement>('[data-story]');
+	if (story) {
+		story.hidden = false;
+		story.addEventListener('click', () => {
+			setRoam(false);
+			leave();
+		});
+	}
 	const walkToGate = () => {
 		if (leaving >= 0) return;
 		gateWay = nix.root.position.z >= portalAt.z ? 1 : -1;
@@ -1420,7 +1455,7 @@ export async function start() {
 	});
 	pickables.push({
 		object: portal.pickable,
-		label: "Through the gate to Nixchan's island",
+		label: ko ? '하늘문을 지나 닉스쨩의 섬으로' : 'Through the gate to Nixchan’s Island',
 		// Walking about, she walks over to it if it's close; otherwise straight there.
 		onClick: () => (roam && nix.state === 'free' && Math.hypot(nix.root.position.x - portalAt.x, nix.root.position.z - portalAt.z) < 16 ? walkToGate() : leave()),
 	});
@@ -1457,7 +1492,7 @@ export async function start() {
 		let flying = -1;
 		const pickable: Pickable = {
 			object: feather,
-			label: 'An owl\u2019s feather. Tiny writing on the quill: \u201cUnder the clouds, where the rock hangs down. Come and find me. \u2014 H.\u201d',
+			label: ko ? '부엉이 깃털에 작은 글씨가 있어요. “구름 아래, 바위가 늘어진 곳. 나를 찾으러 와. — H.”' : 'An owl\u2019s feather. Tiny writing on the quill: \u201cUnder the clouds, where the rock hangs down. Come and find me. \u2014 H.\u201d',
 			onHover: () => (flying < 0 ? (feather.rotation.z = -0.3) : undefined),
 			onClick: () => {
 				if (flying >= 0) return;
@@ -1486,15 +1521,13 @@ export async function start() {
 	/** The way she's steered while she goes to or through the gate, or null when it's up to the keys. */
 	const gateSteer = (dt: number): THREE.Vector3 | null => {
 		const p = nix.root.position;
+		if (leaving === 2) return steerDir.set(0, 0, 0);
 		if (leaving >= 0) {
 			leaving = Math.min(1, leaving + dt / 1.1);
 			portal.surge = leaving;
 			// Into the whirl she goes, smaller and smaller.
 			nix.root.scale.setScalar(Math.max(0.001, 1 - smooth(Math.min(1, leaving * 1.4))));
-			if (leaving === 1) {
-				leaving = 2;
-				arrive();
-			}
+			if (leaving === 1) arrive();
 			return steerDir.set(0, 0, -gateWay);
 		}
 		if (nix.state === 'free') {
@@ -1552,7 +1585,10 @@ export async function start() {
 		viewShift = { x: damp(viewShift.x, side, 4, dt), y: damp(viewShift.y, 0, 4, dt) };
 		const state = nix.state;
 		const act =
-			leaving >= 0 ? '' : state === 'perched' ? 'get down' : state === 'free' && byGate() ? 'go to the island' : state === 'free' && near >= 0 ? 'sit here' : '';
+			leaving >= 0 ? '' :
+			state === 'perched' ? (ko ? '내려오기' : 'get down') :
+			state === 'free' && byGate() ? (ko ? '섬으로 가기' : 'go to the island') :
+			state === 'free' && near >= 0 ? (ko ? '여기 앉기' : 'sit here') : '';
 		if (act !== actShown && keyhintAct) {
 			actShown = act;
 			keyhintAct.hidden = !act;
@@ -1581,34 +1617,40 @@ export async function start() {
 	const nixHead = new THREE.Vector3();
 	const nixLook = new THREE.Vector2();
 
-	const fitFor = (stop: Stop, index: number) => {
-		const aspect = width / height;
-		const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-		const hero = index === 0;
-		// How much of the screen the 3D content may take next to the text card.
-		const fracW = narrow ? 0.92 : hero ? 0.86 : 0.58;
-		const fracH = narrow ? (hero ? 0.62 : 0.5) : hero ? 0.72 : 0.86;
-		const distance = Math.max(stop.width / (fracW * 2 * tan * aspect), stop.height / (fracH * 2 * tan));
-		return { distance, shiftX: narrow || hero ? 0 : -0.19, shiftY: narrow ? (hero ? 0.12 : 0.22) : hero ? 0.1 : 0 };
+	let frames: ReturnType<typeof frameStation>[] = [];
+	const bar = document.querySelector<HTMLElement>('.bar')!;
+	const trail = document.querySelector<HTMLElement>('.trail')!;
+	const cards = sections.map((section) => section.querySelector<HTMLElement>('.card')!);
+	const resize = () => {
+		width = innerWidth;
+		height = innerHeight;
+		const landscape = height <= 560 && width / height >= 1.2;
+		narrow = width <= 850 && !landscape;
+		if (roam) return;
+		const top = bar.getBoundingClientRect().bottom;
+		const bottom = trail.getBoundingClientRect().top;
+		frames = stops.map((stop, i) => {
+			const rect = cards[i].getBoundingClientRect();
+			return frameStation({
+				width, height, top, bottom,
+				cardTop: rect.top - sections[i].getBoundingClientRect().top,
+				cardRight: rect.right,
+				beside: landscape || (!narrow && i !== 0),
+			}, stop, camera.fov);
+		});
 	};
-
-	const progress = () => {
-		const mid = scrollY + innerHeight / 2;
-		const centers = sections.map((s) => s.offsetTop + s.offsetHeight / 2);
-		if (mid <= centers[0]) return 0;
-		for (let i = 0; i < centers.length - 1; i++) {
-			if (mid < centers[i + 1]) return i + (mid - centers[i]) / (centers[i + 1] - centers[i]);
-		}
-		return centers.length - 1;
-	};
+	if (typeof ResizeObserver !== 'undefined') {
+		const observer = new ResizeObserver(resize);
+		for (const element of [bar, trail, ...cards]) observer.observe(element);
+	}
 
 	const target = (p: number) => {
 		const i = Math.min(Math.floor(p), stops.length - 2);
 		const f = smooth(THREE.MathUtils.clamp(p - i, 0, 1));
 		const a = stops[i];
 		const b = stops[i + 1];
-		const fa = fitFor(a, i);
-		const fb = fitFor(b, i + 1);
+		const fa = frames[i];
+		const fb = frames[i + 1];
 		const distance = THREE.MathUtils.lerp(fa.distance, fb.distance, f);
 		wantLook.lerpVectors(a.center, b.center, f);
 		const swing = THREE.MathUtils.lerp(a.swing, b.swing, f);
@@ -1628,45 +1670,54 @@ export async function start() {
 		viewShift = { x: THREE.MathUtils.lerp(fa.shiftX, fb.shiftX, f), y: THREE.MathUtils.lerp(fa.shiftY, fb.shiftY, f) };
 	};
 
-	// (The engine sizes the renderer and the camera to the window; this is what the page needs to know.)
-	const resize = () => {
-		width = innerWidth;
-		height = innerHeight;
-		narrow = width < 850;
-	};
-
 	const pick = () => {
+		if (leaving >= 0) return null;
 		raycaster.setFromCamera(pointer, camera);
-		const hits = raycaster.intersectObjects(
-			pickables.map((p) => p.object),
-			true,
-		);
-		if (!hits.length) return null;
-		let obj: THREE.Object3D | null = hits[0].object;
-		while (obj) {
-			const found = pickables.find((p) => p.object === obj);
-			if (found) return found;
-			obj = obj.parent;
+		// Raycaster also intersects hidden stations and the unused version of Nixchan.
+		const hits = raycaster.intersectObjects(pickables.map((p) => p.object), true);
+		for (const hit of hits) {
+			let obj: THREE.Object3D | null = hit.object;
+			let found: Pickable | undefined;
+			while (obj?.visible) {
+				found ??= pickables.find((p) => p.object === obj);
+				obj = obj.parent;
+			}
+			if (!obj && found) return found;
 		}
 		return null;
 	};
 
-	let downAt: { x: number; y: number } | null = null;
-	let lastPointer = { x: 0, y: 0 };
-	addEventListener('pointermove', (e) => {
-		lastPointer = { x: e.clientX, y: e.clientY };
+	let downAt: { id: number; x: number; y: number } | null = null;
+	const lastPointer = new THREE.Vector2();
+	const pointAt = (e: PointerEvent) => {
+		lastPointer.set(e.clientX, e.clientY);
 		pointer.set((e.clientX / width) * 2 - 1, -(e.clientY / height) * 2 + 1);
-		if (e.pointerType === 'mouse') parallax.set(pointer.x, pointer.y);
+	};
+	const clearPointer = () => {
+		downAt = null;
+		pointer.set(10, 10);
+		parallax.set(0, 0);
+	};
+	canvas.addEventListener('pointermove', (e) => {
+		if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 8) downAt = null;
+		if (e.pointerType !== 'mouse' || e.buttons) return;
+		pointAt(e);
+		parallax.copy(pointer);
 	});
-	addEventListener('pointerleave', () => pointer.set(10, 10));
-	canvas.addEventListener('pointerdown', (e) => (downAt = { x: e.clientX, y: e.clientY }));
-	// The overlay sits above the canvas, so clicks are read from the document and ignored on real controls.
-	addEventListener('pointerup', (e) => {
+	canvas.addEventListener('pointerleave', clearPointer);
+	canvas.addEventListener('pointercancel', clearPointer);
+	addEventListener('blur', clearPointer);
+	canvas.addEventListener('pointerdown', (e) => {
+		clearPointer();
+		if (e.isPrimary && e.button === 0) downAt = { id: e.pointerId, x: e.clientX, y: e.clientY };
+	});
+	canvas.addEventListener('pointerup', (e) => {
 		const start = downAt;
 		downAt = null;
-		if (!start || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) return;
-		pointer.set((e.clientX / width) * 2 - 1, -(e.clientY / height) * 2 + 1);
+		if (!start || start.id !== e.pointerId || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) return;
+		pointAt(e);
 		const hit = pick();
+		if (e.pointerType !== 'mouse') clearPointer();
 		if (!hit) return;
 		hit.onClick?.();
 		if (hit.href) {
@@ -1679,10 +1730,12 @@ export async function start() {
 		repaints.forEach((f) => f());
 	};
 	addEventListener('site-time', applyTheme);
+	document.documentElement.classList.add('has-3d');
 	resize();
 	applyTheme();
 
-	target(progress());
+	let previous = progress();
+	target(previous);
 	camPos.copy(wantPos);
 	camLook.copy(wantLook);
 
@@ -1694,18 +1747,26 @@ export async function start() {
 			if (roam) {
 				roamFrame(dt);
 			} else {
-				const p = progress();
+				const p = reduceMotion ? Math.round(progress()) : progress();
 				target(p);
-				const rate = reduceMotion ? 30 : 5;
-				const sway = new THREE.Vector3(parallax.x * 0.8, parallax.y * 0.45, 0);
-				camPos.x = damp(camPos.x, wantPos.x + sway.x, rate, dt);
-				camPos.y = damp(camPos.y, wantPos.y + sway.y, rate, dt);
-				camPos.z = damp(camPos.z, wantPos.z, rate, dt);
-				camLook.x = damp(camLook.x, wantLook.x, rate, dt);
-				camLook.y = damp(camLook.y, wantLook.y, rate, dt);
-				camLook.z = damp(camLook.z, wantLook.z, rate, dt);
+				if (reduceMotion || Math.abs(p - previous) > 1.4) {
+					camPos.copy(wantPos);
+					camLook.copy(wantLook);
+				} else {
+					wantPos.x += parallax.x * 0.8;
+					wantPos.y += parallax.y * 0.45;
+					const amount = 1 - Math.exp(-5 * dt);
+					camPos.lerp(wantPos, amount);
+					camLook.lerp(wantLook, amount);
+				}
+				previous = p;
 				nix.follow(p);
 			}
+			// Portrait screens stand farther back. Keep the current display out of the fog and
+			// prevent an earlier wall from getting between the visitor and the display.
+			fog.near = Math.max(30, camPos.distanceTo(camLook) + 5);
+			fog.far = fog.near + 48;
+			stations.forEach((station, i) => { station.visible = roam || i >= Math.floor(previous) - 1; });
 			camera.position.copy(camPos);
 			camera.lookAt(camLook);
 			camera.setViewOffset(width, height, viewShift.x * width, viewShift.y * height, width, height);
@@ -1727,12 +1788,18 @@ export async function start() {
 			if (hit !== hovered) {
 				hovered = hit;
 				hit?.onHover?.();
-				canvas.style.cursor = document.body.style.cursor = hit ? 'pointer' : '';
+				canvas.style.cursor = hit ? 'pointer' : '';
 				tip.hidden = !hit?.label;
 				if (hit) tip.textContent = hit.label;
 			}
-			if (hit) tip.style.transform = `translate(${lastPointer.x + 14}px, ${lastPointer.y + 16}px)`;
+			if (hit) {
+				const right = lastPointer.x > width / 2;
+				const below = lastPointer.y > height / 2;
+				const x = lastPointer.x + (right ? -14 : 14);
+				const y = lastPointer.y + (below ? -16 : 16);
+				tip.style.transform = `translate(${x}px, ${y}px) translate(${right ? '-100%' : '0'}, ${below ? '-100%' : '0'})`;
+			}
 		},
 	});
-	void engine.start();
+	await engine.start();
 }

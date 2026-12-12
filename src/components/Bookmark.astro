@@ -1,0 +1,45 @@
+---
+import { localize, type Lang } from '../i18n';
+import { to } from '../lib/base';
+
+// Jihoo's main site links to the old profile and 3D path. Keep those links and old game
+// bookmarks working without downloading a second copy of the scene or running an archived game.
+interface Props { studio?: boolean; profile?: Lang; }
+const { studio = false, profile = null } = Astro.props;
+const title = profile === 'ko' ? '닉스쨩의 섬' : studio ? 'Jihoo in 3D' : 'Nixchan’s Island';
+const path = studio ? localize('/', profile ?? 'en') : to('/island/');
+const fallback = path + (profile ? '#nixchan' : '');
+const roots = { en: localize('/', 'en'), ko: localize('/', 'ko') };
+---
+<!doctype html>
+<html lang={profile ?? 'en'}>
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{title}</title>
+		<meta name="robots" content="noindex" />
+		<link rel="canonical" href={new URL(path, Astro.site)} />
+		<script is:inline define:vars={{ fallback, studio, profile, roots }}>
+			const entry = new URL(fallback, location.origin);
+			const current = new URLSearchParams(location.search);
+			const lang = current.get('lang');
+			if (studio) {
+				let preferred = profile;
+				try { preferred ??= localStorage.getItem('lang'); } catch {}
+				const choice = lang === 'en' || lang === 'ko' ? lang : preferred;
+				entry.pathname = choice === 'ko' ? roots.ko : roots.en;
+				if (current.get('from') === 'island') entry.searchParams.set('from', 'island');
+			}
+			for (const key of ['lang', 'webgl', 'nix-hour', 'quality']) {
+				const value = current.get(key);
+				if (value !== null && (key !== 'lang' || value === 'en' || value === 'ko') &&
+					(key !== 'quality' || value === 'high' || value === 'low')) {
+					entry.searchParams.set(key, value);
+				}
+			}
+			location.replace(entry);
+		</script>
+		<noscript><meta http-equiv="refresh" content={`0;url=${fallback}`} /></noscript>
+	</head>
+	<body><a href={fallback}>{title}</a></body>
+</html>
